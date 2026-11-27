@@ -1,0 +1,7 @@
+Code,Name,Lat,Lon,DEM_Elev_m,Copernicus_Elev_m,HAND_Freeboard_m,Slope_pct,Nearest_Major_Waterbody,Waterbody_Center_Dist_m,Waterbody_Elev_m,Waterbody_Freeboard_m,Nearest_Drain,Drain_Center_Dist_m,Buffer_Compliance,Rec_Min_Plinth_m,Risk_Score,Alert_Level
+SITE-01,Site 1 — Embassy Riverine (Tharahunase),13.185819982286683,77.59558141688481,925.11,923.0,1.68,4.64,Tarahunase Lake,119.1,920.63,4.48,Unnamed Stream,188.2,HIGH EXPOSURE · INSIDE PRIMARY BUFFER,928.54,46,WATCH
+SITE-02,Site 2 — Narayanapura (Bettahalasuru),13.16685,77.589802,919.08,918.0,1.95,5.6,Thimmasandra,208.3,913.98,5.1,Unnamed Stream,463.1,COMPLIANT · OUTSIDE STATUTORY BUFFERS,921.83,34,WATCH
+SITE-03,Site 3 — Bodana Hosahalli (Hosakote),12.982240479958419,77.8051357465488,872.23,871.0,0.82,5.39,Unnamed Lake,39.2,870.48,1.75,Unnamed Drain,2415.0,HIGH EXPOSURE · INSIDE PRIMARY BUFFER,876.09,55,WARNING
+SITE-04,Site 4 — Embassy Business Hub (Yelahanka),13.111776,77.600625,906.01,901.0,4.2,1.63,Yelahanka Lake,68.2,896.04,9.97,Unnamed Stream,104.9,HIGH EXPOSURE · INSIDE PRIMARY BUFFER,906.61,32,WATCH
+SITE-05,Site 5 — Embassy Springs (Nagamangala),13.211509971313811,77.61833500695299,929.57,929.0,13.2,5.81,Unnamed Lake,634.5,912.34,17.23,Unnamed Stream,2061.9,COMPLIANT · OUTSIDE STATUTORY BUFFERS,930.17,12,NORMAL
+SITE-06,Site 6 — Bandikodigehalli (SH-104),13.168496,77.690543,896.57,896.0,6.46,11.89,Unnamed Wetland,823.2,880.4,16.17,Unnamed Drain,581.4,COMPLIANT · OUTSIDE STATUTORY BUFFERS,897.17,11,NORMAL

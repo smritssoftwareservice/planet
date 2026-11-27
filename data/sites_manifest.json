@@ -1,0 +1,308 @@
+{
+  "sites": {
+    "site_1": {
+      "id": "site_1",
+      "code": "SITE-01",
+      "name": "Site 1 \u2014 Embassy Riverine (Tharahunase)",
+      "short_name": "Site 1 \u00b7 Tharahunase",
+      "lat": 13.185819982286683,
+      "lon": 77.59558141688481,
+      "corridor": "North Bengaluru \u00b7 Yelahanka Taluk",
+      "asset_type": "Residential / Villa Enclave",
+      "default_parcel_radius_m": 90,
+      "dem": {
+        "site_id": "site_1",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          642,
+          637
+        ],
+        "resolution_m": {
+          "x": 4.65,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 13.170359927589656,
+          "north": 13.197143632301751,
+          "west": 77.58010625839233,
+          "east": 77.60740041732788
+        },
+        "site_elev_dem_m": 925.11,
+        "min_elev_m": 906.16,
+        "max_elev_m": 945.36,
+        "mean_elev_m": 928.09,
+        "npz_file": "data/dem/site_1_dem.npz"
+      },
+      "hydrology_count": 135,
+      "nominatim": {
+        "display_name": "195, Embassy Riverine, Tharahunase, Yelahanka taluku, Bengaluru Urban, Karnataka, 562157, India",
+        "address": {
+          "house_number": "195",
+          "locality": "Embassy Riverine",
+          "city_district": "Tharahunase",
+          "county": "Yelahanka taluku",
+          "state_district": "Bengaluru Urban",
+          "state": "Karnataka",
+          "ISO3166-2-lvl4": "IN-KA",
+          "postcode": "562157",
+          "country": "India",
+          "country_code": "in"
+        }
+      },
+      "copernicus_elev_m": 923.0
+    },
+    "site_2": {
+      "id": "site_2",
+      "code": "SITE-02",
+      "name": "Site 2 \u2014 Narayanapura (Bettahalasuru)",
+      "short_name": "Site 2 \u00b7 Bettahalasuru",
+      "lat": 13.16685,
+      "lon": 77.589802,
+      "corridor": "North Bengaluru \u00b7 Bettahalasuru / NH-44",
+      "asset_type": "Residential / Mixed-Use Plot",
+      "default_parcel_radius_m": 90,
+      "dem": {
+        "site_id": "site_2",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          669,
+          719
+        ],
+        "resolution_m": {
+          "x": 4.65,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 13.154396950049604,
+          "north": 13.182310585646889,
+          "west": 77.57448434829712,
+          "east": 77.6052975654602
+        },
+        "site_elev_dem_m": 919.08,
+        "min_elev_m": 901.96,
+        "max_elev_m": 945.36,
+        "mean_elev_m": 924.83,
+        "npz_file": "data/dem/site_2_dem.npz"
+      },
+      "hydrology_count": 82,
+      "nominatim": {
+        "display_name": "Narayanapura, Bettahalasuru, Timmasandra, Yelahanka taluku, Bengaluru Urban, Karnataka, 562157, India",
+        "address": {
+          "hamlet": "Narayanapura",
+          "city_district": "Bettahalasuru",
+          "village": "Timmasandra",
+          "county": "Yelahanka taluku",
+          "state_district": "Bengaluru Urban",
+          "state": "Karnataka",
+          "ISO3166-2-lvl4": "IN-KA",
+          "postcode": "562157",
+          "country": "India",
+          "country_code": "in"
+        }
+      },
+      "copernicus_elev_m": 918.0
+    },
+    "site_3": {
+      "id": "site_3",
+      "code": "SITE-03",
+      "name": "Site 3 \u2014 Bodana Hosahalli (Hosakote)",
+      "short_name": "Site 3 \u00b7 Bodana Hosahalli",
+      "lat": 12.982240479958419,
+      "lon": 77.8051357465488,
+      "corridor": "East Bengaluru \u00b7 Hosakote / Whitefield Ext.",
+      "asset_type": "Plotted Development / Township",
+      "default_parcel_radius_m": 100,
+      "dem": {
+        "site_id": "site_3",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          648,
+          618
+        ],
+        "resolution_m": {
+          "x": 4.66,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 12.966775327201713,
+          "north": 12.993832053602988,
+          "west": 77.78966188430786,
+          "east": 77.81614065170288
+        },
+        "site_elev_dem_m": 872.23,
+        "min_elev_m": 856.12,
+        "max_elev_m": 901.99,
+        "mean_elev_m": 878.21,
+        "npz_file": "data/dem/site_3_dem.npz"
+      },
+      "hydrology_count": 141,
+      "nominatim": {
+        "display_name": "Bodana Hosahalli, Hosakote taluk, Bengaluru North, Karnataka, 560117, India",
+        "address": {
+          "village": "Bodana Hosahalli",
+          "county": "Hosakote taluk",
+          "state_district": "Bengaluru North",
+          "state": "Karnataka",
+          "ISO3166-2-lvl4": "IN-KA",
+          "postcode": "560117",
+          "country": "India",
+          "country_code": "in"
+        }
+      },
+      "copernicus_elev_m": 871.0
+    },
+    "site_4": {
+      "id": "site_4",
+      "code": "SITE-04",
+      "name": "Site 4 \u2014 Embassy Business Hub (Yelahanka)",
+      "short_name": "Site 4 \u00b7 Yelahanka Hub",
+      "lat": 13.111776,
+      "lon": 77.600625,
+      "corridor": "North Bengaluru \u00b7 Yelahanka / Akash Ward",
+      "asset_type": "Commercial / Mixed Real Estate",
+      "default_parcel_radius_m": 95,
+      "dem": {
+        "site_id": "site_4",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          632,
+          715
+        ],
+        "resolution_m": {
+          "x": 4.65,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 13.100900868707855,
+          "north": 13.12727422085118,
+          "west": 77.58547067642212,
+          "east": 77.61611223220825
+        },
+        "site_elev_dem_m": 906.01,
+        "min_elev_m": 693.5,
+        "max_elev_m": 930.98,
+        "mean_elev_m": 905.73,
+        "npz_file": "data/dem/site_4_dem.npz"
+      },
+      "hydrology_count": 136,
+      "nominatim": {
+        "display_name": "Embassy Business Hub, Akash Ward, Bengaluru North City Corporation, Bengaluru, Yelahanka taluku, Bengaluru Urban, Karnataka, 560064, India",
+        "address": {
+          "commercial": "Embassy Business Hub",
+          "suburb": "Akash Ward",
+          "city_district": "Bengaluru North City Corporation",
+          "city": "Bengaluru",
+          "county": "Yelahanka taluku",
+          "state_district": "Bengaluru Urban",
+          "state": "Karnataka",
+          "ISO3166-2-lvl4": "IN-KA",
+          "postcode": "560064",
+          "country": "India",
+          "country_code": "in"
+        }
+      },
+      "copernicus_elev_m": 901.0
+    },
+    "site_5": {
+      "id": "site_5",
+      "code": "SITE-05",
+      "name": "Site 5 \u2014 Embassy Springs (Nagamangala)",
+      "short_name": "Site 5 \u00b7 Nagamangala",
+      "lat": 13.211509971313811,
+      "lon": 77.61833500695299,
+      "corridor": "North Bengaluru \u00b7 Devanahalli / Airport Corridor",
+      "asset_type": "Integrated Township / Residential",
+      "default_parcel_radius_m": 110,
+      "dem": {
+        "site_id": "site_5",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          714,
+          619
+        ],
+        "resolution_m": {
+          "x": 4.65,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 13.197185414260435,
+          "north": 13.226974130887198,
+          "west": 77.60285139083862,
+          "east": 77.62937307357788
+        },
+        "site_elev_dem_m": 929.57,
+        "min_elev_m": 895.69,
+        "max_elev_m": 941.29,
+        "mean_elev_m": 920.8,
+        "npz_file": "data/dem/site_5_dem.npz"
+      },
+      "hydrology_count": 174,
+      "nominatim": {
+        "display_name": "Embassy Springs, Nagamangala, Devanahalli taluku, Bengaluru North, Karnataka, 562110, India",
+        "address": {
+          "residential": "Embassy Springs",
+          "village": "Nagamangala",
+          "county": "Devanahalli taluku",
+          "state_district": "Bengaluru North",
+          "state": "Karnataka",
+          "ISO3166-2-lvl4": "IN-KA",
+          "postcode": "562110",
+          "country": "India",
+          "country_code": "in"
+        }
+      },
+      "copernicus_elev_m": 929.0
+    },
+    "site_6": {
+      "id": "site_6",
+      "code": "SITE-06",
+      "name": "Site 6 \u2014 Bandikodigehalli (SH-104)",
+      "short_name": "Site 6 \u00b7 Bandikodigehalli",
+      "lat": 13.168496,
+      "lon": 77.690543,
+      "corridor": "North-East Bengaluru \u00b7 Bagalur / SH-104",
+      "asset_type": "Residential / Commercial Land Parcel",
+      "default_parcel_radius_m": 95,
+      "dem": {
+        "site_id": "site_6",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          709,
+          722
+        ],
+        "resolution_m": {
+          "x": 4.65,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 13.154396950049604,
+          "north": 13.183981959830033,
+          "west": 77.67507791519165,
+          "east": 77.70601987838745
+        },
+        "site_elev_dem_m": 896.57,
+        "min_elev_m": 452.49,
+        "max_elev_m": 922.87,
+        "mean_elev_m": 896.69,
+        "npz_file": "data/dem/site_6_dem.npz"
+      },
+      "hydrology_count": 114,
+      "nominatim": {
+        "display_name": "SH104, Bandikodigehalli, Bande Kodigehalli, Yelahanka taluku, Bengaluru Urban, Karnataka, 562149, India",
+        "address": {
+          "road": "SH104",
+          "city_district": "Bandikodigehalli",
+          "village": "Bande Kodigehalli",
+          "county": "Yelahanka taluku",
+          "state_district": "Bengaluru Urban",
+          "state": "Karnataka",
+          "ISO3166-2-lvl4": "IN-KA",
+          "postcode": "562149",
+          "country": "India",
+          "country_code": "in"
+        }
+      },
+      "copernicus_elev_m": 896.0
+    }
+  }
+}
