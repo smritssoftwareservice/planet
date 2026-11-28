@@ -1,0 +1,1418 @@
+{
+  "sites": [
+    {
+      "id": "site_1",
+      "code": "SITE-01",
+      "name": "Site 1 \u2014 Embassy Riverine (Tharahunase)",
+      "short_name": "Site 1 \u00b7 Tharahunase",
+      "lat": 13.185819982286683,
+      "lon": 77.59558141688481,
+      "corridor": "North Bengaluru \u00b7 Yelahanka Taluk",
+      "asset_type": "Residential / Villa Enclave",
+      "default_parcel_radius_m": 90,
+      "locality_full": "195, Embassy Riverine, Tharahunase, Yelahanka taluku, Bengaluru Urban, Karnataka, 562157, India",
+      "address": {
+        "house_number": "195",
+        "locality": "Embassy Riverine",
+        "city_district": "Tharahunase",
+        "county": "Yelahanka taluku",
+        "state_district": "Bengaluru Urban",
+        "state": "Karnataka",
+        "ISO3166-2-lvl4": "IN-KA",
+        "postcode": "562157",
+        "country": "India",
+        "country_code": "in"
+      },
+      "dem": {
+        "site_id": "site_1",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          642,
+          637
+        ],
+        "resolution_m": {
+          "x": 4.65,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 13.170359927589656,
+          "north": 13.197143632301751,
+          "west": 77.58010625839233,
+          "east": 77.60740041732788
+        },
+        "site_elev_dem_m": 925.11,
+        "min_elev_m": 906.16,
+        "max_elev_m": 945.36,
+        "mean_elev_m": 928.09,
+        "npz_file": "data/dem/site_1_dem.npz"
+      },
+      "overlay_bounds": [
+        [
+          13.170359927589656,
+          77.58010625839233
+        ],
+        [
+          13.197143632301751,
+          77.60740041732788
+        ]
+      ],
+      "site_elev_m": 925.11,
+      "copernicus_elev_m": 923.0,
+      "site_hand_m": 1.68,
+      "site_slope_pct": 4.64,
+      "nearest_waterbody": {
+        "osm_id": "way/1148284185",
+        "name": "Tarahunase Lake",
+        "category": "waterbody",
+        "kind": "water",
+        "is_significant": true,
+        "distance_from_center_m": 119.1,
+        "distance_from_parcel_m": 16.7,
+        "closest_point": {
+          "lat": 13.1861545,
+          "lon": 77.5945369
+        },
+        "bearing_deg": 288.2,
+        "direction": "W",
+        "water_surface_elev_m": 920.63,
+        "site_freeboard_m": 4.48,
+        "area_ha": 11.12
+      },
+      "nearest_major_lake": {
+        "osm_id": "way/1148284185",
+        "name": "Tarahunase Lake",
+        "category": "waterbody",
+        "kind": "water",
+        "is_significant": true,
+        "distance_from_center_m": 119.1,
+        "distance_from_parcel_m": 16.7,
+        "closest_point": {
+          "lat": 13.1861545,
+          "lon": 77.5945369
+        },
+        "bearing_deg": 288.2,
+        "direction": "W",
+        "water_surface_elev_m": 920.63,
+        "site_freeboard_m": 4.48,
+        "area_ha": 11.12
+      },
+      "nearest_drain": {
+        "osm_id": "way/1559808152",
+        "name": "Unnamed Stream",
+        "category": "waterway",
+        "kind": "stream",
+        "is_significant": true,
+        "distance_from_center_m": 188.2,
+        "distance_from_parcel_m": 94.4,
+        "closest_point": {
+          "lat": 13.1874814,
+          "lon": 77.5952044
+        },
+        "bearing_deg": 347.5,
+        "direction": "N",
+        "water_surface_elev_m": 919.85,
+        "site_freeboard_m": 5.26,
+        "area_ha": null
+      },
+      "buffer_compliance": {
+        "status": "HIGH EXPOSURE \u00b7 INSIDE PRIMARY BUFFER",
+        "tier": "critical",
+        "nearest_lake_parcel_dist_m": 16.7,
+        "nearest_any_water_parcel_dist_m": 16.7,
+        "nearest_drain_parcel_dist_m": 94.4,
+        "lake_rmp_30m_ok": false,
+        "lake_ngt_75m_ok": false,
+        "drain_rmp_25m_ok": true
+      },
+      "water_counts": {
+        "waterbodies_within_2_5km": 26,
+        "all_water_features_2_5km": 123,
+        "waterways_within_2_5km": 12,
+        "within_500m": 5,
+        "within_250m": 4
+      },
+      "parcel": {
+        "site_id": "site_1",
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                77.594751,
+                13.1851281
+              ],
+              [
+                77.5964118,
+                13.1851281
+              ],
+              [
+                77.5964118,
+                13.1865118
+              ],
+              [
+                77.594751,
+                13.1865118
+              ],
+              [
+                77.594751,
+                13.1851281
+              ]
+            ]
+          ]
+        },
+        "is_custom": false,
+        "label": "Default Survey Envelope (Editable)",
+        "updated_at": "2026-11-27 12:00:40"
+      },
+      "parcel_stats": {
+        "area_m2": 27541.1,
+        "area_acres": 6.81,
+        "area_sqft": 296450.0,
+        "min_elev_m": 919.82,
+        "max_elev_m": 932.62,
+        "mean_elev_m": 926.69,
+        "relief_m": 12.8,
+        "mean_slope_pct": 6.76,
+        "min_hand_m": 0.0,
+        "mean_hand_m": 2.81,
+        "pct_inundated_at_surge": 41.1,
+        "pct_inundated_100yr": 63.5,
+        "recommended_min_plinth_m": 928.54,
+        "max_plinth_raise_from_low_corner_m": 8.72
+      },
+      "telemetry": {
+        "source_mode": "cached_fresh",
+        "fetched_at_utc": "2026-11-28T05:19:09Z",
+        "current": {
+          "time": "2026-11-28T10:45",
+          "temperature_c": 26.1,
+          "humidity_pct": 57,
+          "precipitation_mm": 0.0,
+          "rain_mm": 0.0,
+          "wind_kmh": 15.5,
+          "weather_code": 3,
+          "weather_label": "Overcast"
+        },
+        "hydro_metrics": {
+          "past_72h_rain_mm": 13.9,
+          "today_rain_mm": 0.0,
+          "next_24h_rain_mm": 0.0,
+          "next_72h_rain_mm": 0.0,
+          "peak_daily_forecast_mm": 0.9,
+          "max_hourly_intensity_mm": 0.0,
+          "soil_moisture_0_7cm": 0.353,
+          "soil_moisture_7_28cm": 0.3,
+          "river_discharge_m3s": 0.24,
+          "peak_forecast_discharge_m3s": 0.24,
+          "discharge_ratio": 1.11
+        },
+        "risk": {
+          "score": 43,
+          "topo_component": 33.0,
+          "weather_component": 9.5,
+          "alert_level": "WATCH",
+          "thresholds": {
+            "site_id": "site_1",
+            "watch_rain_24h_mm": 35.0,
+            "warning_rain_24h_mm": 65.0,
+            "critical_rain_24h_mm": 115.0,
+            "min_safe_freeboard_m": 1.5,
+            "lake_buffer_m": 75.0,
+            "drain_buffer_m": 25.0,
+            "updated_at": "2026-11-27 14:07:21"
+          }
+        }
+      },
+      "checklist_progress": {
+        "done": 3,
+        "total": 6
+      }
+    },
+    {
+      "id": "site_2",
+      "code": "SITE-02",
+      "name": "Site 2 \u2014 Narayanapura (Bettahalasuru)",
+      "short_name": "Site 2 \u00b7 Bettahalasuru",
+      "lat": 13.16685,
+      "lon": 77.589802,
+      "corridor": "North Bengaluru \u00b7 Bettahalasuru / NH-44",
+      "asset_type": "Residential / Mixed-Use Plot",
+      "default_parcel_radius_m": 90,
+      "locality_full": "Narayanapura, Bettahalasuru, Timmasandra, Yelahanka taluku, Bengaluru Urban, Karnataka, 562157, India",
+      "address": {
+        "hamlet": "Narayanapura",
+        "city_district": "Bettahalasuru",
+        "village": "Timmasandra",
+        "county": "Yelahanka taluku",
+        "state_district": "Bengaluru Urban",
+        "state": "Karnataka",
+        "ISO3166-2-lvl4": "IN-KA",
+        "postcode": "562157",
+        "country": "India",
+        "country_code": "in"
+      },
+      "dem": {
+        "site_id": "site_2",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          669,
+          719
+        ],
+        "resolution_m": {
+          "x": 4.65,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 13.154396950049604,
+          "north": 13.182310585646889,
+          "west": 77.57448434829712,
+          "east": 77.6052975654602
+        },
+        "site_elev_dem_m": 919.08,
+        "min_elev_m": 901.96,
+        "max_elev_m": 945.36,
+        "mean_elev_m": 924.83,
+        "npz_file": "data/dem/site_2_dem.npz"
+      },
+      "overlay_bounds": [
+        [
+          13.154396950049604,
+          77.57448434829712
+        ],
+        [
+          13.182310585646889,
+          77.6052975654602
+        ]
+      ],
+      "site_elev_m": 919.08,
+      "copernicus_elev_m": 918.0,
+      "site_hand_m": 1.95,
+      "site_slope_pct": 5.6,
+      "nearest_waterbody": {
+        "osm_id": "relation/16673800",
+        "name": "Thimmasandra",
+        "category": "waterbody",
+        "kind": "lake",
+        "is_significant": true,
+        "distance_from_center_m": 208.3,
+        "distance_from_parcel_m": 125.3,
+        "closest_point": {
+          "lat": 13.1686763,
+          "lon": 77.5902745
+        },
+        "bearing_deg": 14.1,
+        "direction": "N",
+        "water_surface_elev_m": 913.98,
+        "site_freeboard_m": 5.1,
+        "area_ha": 24.85
+      },
+      "nearest_major_lake": {
+        "osm_id": "relation/16673800",
+        "name": "Thimmasandra",
+        "category": "waterbody",
+        "kind": "lake",
+        "is_significant": true,
+        "distance_from_center_m": 208.3,
+        "distance_from_parcel_m": 125.3,
+        "closest_point": {
+          "lat": 13.1686763,
+          "lon": 77.5902745
+        },
+        "bearing_deg": 14.1,
+        "direction": "N",
+        "water_surface_elev_m": 913.98,
+        "site_freeboard_m": 5.1,
+        "area_ha": 24.85
+      },
+      "nearest_drain": {
+        "osm_id": "way/1287001740",
+        "name": "Unnamed Stream",
+        "category": "waterway",
+        "kind": "stream",
+        "is_significant": true,
+        "distance_from_center_m": 463.1,
+        "distance_from_parcel_m": 353.5,
+        "closest_point": {
+          "lat": 13.1705557,
+          "lon": 77.5878108
+        },
+        "bearing_deg": 332.4,
+        "direction": "NW",
+        "water_surface_elev_m": 909.6,
+        "site_freeboard_m": 9.48,
+        "area_ha": null
+      },
+      "buffer_compliance": {
+        "status": "COMPLIANT \u00b7 OUTSIDE STATUTORY BUFFERS",
+        "tier": "safe",
+        "nearest_lake_parcel_dist_m": 125.3,
+        "nearest_any_water_parcel_dist_m": 125.3,
+        "nearest_drain_parcel_dist_m": 353.5,
+        "lake_rmp_30m_ok": true,
+        "lake_ngt_75m_ok": true,
+        "drain_rmp_25m_ok": true
+      },
+      "water_counts": {
+        "waterbodies_within_2_5km": 13,
+        "all_water_features_2_5km": 70,
+        "waterways_within_2_5km": 12,
+        "within_500m": 2,
+        "within_250m": 1
+      },
+      "parcel": {
+        "site_id": "site_2",
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                77.5889717,
+                13.1661582
+              ],
+              [
+                77.5906323,
+                13.1661582
+              ],
+              [
+                77.5906323,
+                13.1675418
+              ],
+              [
+                77.5889717,
+                13.1675418
+              ],
+              [
+                77.5889717,
+                13.1661582
+              ]
+            ]
+          ]
+        },
+        "is_custom": false,
+        "label": "Default Survey Envelope (Editable)",
+        "updated_at": "2026-11-27 11:49:25"
+      },
+      "parcel_stats": {
+        "area_m2": 27538.0,
+        "area_acres": 6.8,
+        "area_sqft": 296416.0,
+        "min_elev_m": 916.82,
+        "max_elev_m": 925.96,
+        "mean_elev_m": 920.56,
+        "relief_m": 9.14,
+        "mean_slope_pct": 6.29,
+        "min_hand_m": 0.14,
+        "mean_hand_m": 3.34,
+        "pct_inundated_at_surge": 18.6,
+        "pct_inundated_100yr": 58.9,
+        "recommended_min_plinth_m": 921.83,
+        "max_plinth_raise_from_low_corner_m": 5.01
+      },
+      "telemetry": {
+        "source_mode": "cached_fresh",
+        "fetched_at_utc": "2026-11-28T05:19:13Z",
+        "current": {
+          "time": "2026-11-28T10:45",
+          "temperature_c": 26.1,
+          "humidity_pct": 57,
+          "precipitation_mm": 0.0,
+          "rain_mm": 0.0,
+          "wind_kmh": 15.5,
+          "weather_code": 3,
+          "weather_label": "Overcast"
+        },
+        "hydro_metrics": {
+          "past_72h_rain_mm": 13.9,
+          "today_rain_mm": 0.0,
+          "next_24h_rain_mm": 0.0,
+          "next_72h_rain_mm": 0.0,
+          "peak_daily_forecast_mm": 0.9,
+          "max_hourly_intensity_mm": 0.0,
+          "soil_moisture_0_7cm": 0.353,
+          "soil_moisture_7_28cm": 0.3,
+          "river_discharge_m3s": 0.24,
+          "peak_forecast_discharge_m3s": 0.24,
+          "discharge_ratio": 1.11
+        },
+        "risk": {
+          "score": 31,
+          "topo_component": 21.0,
+          "weather_component": 9.5,
+          "alert_level": "NORMAL",
+          "thresholds": {
+            "site_id": "site_2",
+            "watch_rain_24h_mm": 35.0,
+            "warning_rain_24h_mm": 65.0,
+            "critical_rain_24h_mm": 115.0,
+            "min_safe_freeboard_m": 1.5,
+            "lake_buffer_m": 75.0,
+            "drain_buffer_m": 25.0,
+            "updated_at": "2026-11-27 11:49:25"
+          }
+        }
+      },
+      "checklist_progress": {
+        "done": 3,
+        "total": 6
+      }
+    },
+    {
+      "id": "site_3",
+      "code": "SITE-03",
+      "name": "Site 3 \u2014 Bodana Hosahalli (Hosakote)",
+      "short_name": "Site 3 \u00b7 Bodana Hosahalli",
+      "lat": 12.982240479958419,
+      "lon": 77.8051357465488,
+      "corridor": "East Bengaluru \u00b7 Hosakote / Whitefield Ext.",
+      "asset_type": "Plotted Development / Township",
+      "default_parcel_radius_m": 100,
+      "locality_full": "Bodana Hosahalli, Hosakote taluk, Bengaluru North, Karnataka, 560117, India",
+      "address": {
+        "village": "Bodana Hosahalli",
+        "county": "Hosakote taluk",
+        "state_district": "Bengaluru North",
+        "state": "Karnataka",
+        "ISO3166-2-lvl4": "IN-KA",
+        "postcode": "560117",
+        "country": "India",
+        "country_code": "in"
+      },
+      "dem": {
+        "site_id": "site_3",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          648,
+          618
+        ],
+        "resolution_m": {
+          "x": 4.66,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 12.966775327201713,
+          "north": 12.993832053602988,
+          "west": 77.78966188430786,
+          "east": 77.81614065170288
+        },
+        "site_elev_dem_m": 872.23,
+        "min_elev_m": 856.12,
+        "max_elev_m": 901.99,
+        "mean_elev_m": 878.21,
+        "npz_file": "data/dem/site_3_dem.npz"
+      },
+      "overlay_bounds": [
+        [
+          12.966775327201713,
+          77.78966188430786
+        ],
+        [
+          12.993832053602988,
+          77.81614065170288
+        ]
+      ],
+      "site_elev_m": 872.23,
+      "copernicus_elev_m": 871.0,
+      "site_hand_m": 0.82,
+      "site_slope_pct": 5.39,
+      "nearest_waterbody": {
+        "osm_id": "way/1077022613",
+        "name": "Unnamed Lake",
+        "category": "waterbody",
+        "kind": "lake",
+        "is_significant": true,
+        "distance_from_center_m": 39.2,
+        "distance_from_parcel_m": 2.5,
+        "closest_point": {
+          "lat": 12.9823919,
+          "lon": 77.8048088
+        },
+        "bearing_deg": 295.4,
+        "direction": "NW",
+        "water_surface_elev_m": 870.48,
+        "site_freeboard_m": 1.75,
+        "area_ha": 7.38
+      },
+      "nearest_major_lake": {
+        "osm_id": "way/1077022613",
+        "name": "Unnamed Lake",
+        "category": "waterbody",
+        "kind": "lake",
+        "is_significant": true,
+        "distance_from_center_m": 39.2,
+        "distance_from_parcel_m": 2.5,
+        "closest_point": {
+          "lat": 12.9823919,
+          "lon": 77.8048088
+        },
+        "bearing_deg": 295.4,
+        "direction": "NW",
+        "water_surface_elev_m": 870.48,
+        "site_freeboard_m": 1.75,
+        "area_ha": 7.38
+      },
+      "nearest_drain": {
+        "osm_id": "way/1540943557",
+        "name": "Unnamed Drain",
+        "category": "waterway",
+        "kind": "drain",
+        "is_significant": true,
+        "distance_from_center_m": 2415.0,
+        "distance_from_parcel_m": 2283.8,
+        "closest_point": {
+          "lat": 12.9957661,
+          "lon": 77.7876556
+        },
+        "bearing_deg": 308.5,
+        "direction": "NW",
+        "water_surface_elev_m": null,
+        "site_freeboard_m": null,
+        "area_ha": null
+      },
+      "buffer_compliance": {
+        "status": "HIGH EXPOSURE \u00b7 INSIDE PRIMARY BUFFER",
+        "tier": "critical",
+        "nearest_lake_parcel_dist_m": 2.5,
+        "nearest_any_water_parcel_dist_m": 2.5,
+        "nearest_drain_parcel_dist_m": 2283.8,
+        "lake_rmp_30m_ok": false,
+        "lake_ngt_75m_ok": false,
+        "drain_rmp_25m_ok": true
+      },
+      "water_counts": {
+        "waterbodies_within_2_5km": 19,
+        "all_water_features_2_5km": 138,
+        "waterways_within_2_5km": 3,
+        "within_500m": 2,
+        "within_250m": 1
+      },
+      "parcel": {
+        "site_id": "site_3",
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                77.8042139,
+                12.9814718
+              ],
+              [
+                77.8060576,
+                12.9814718
+              ],
+              [
+                77.8060576,
+                12.9830092
+              ],
+              [
+                77.8042139,
+                12.9830092
+              ],
+              [
+                77.8042139,
+                12.9814718
+              ]
+            ]
+          ]
+        },
+        "is_custom": false,
+        "label": "Default Survey Envelope (Editable)",
+        "updated_at": "2026-11-27 11:49:25"
+      },
+      "parcel_stats": {
+        "area_m2": 33998.4,
+        "area_acres": 8.4,
+        "area_sqft": 365955.0,
+        "min_elev_m": 870.57,
+        "max_elev_m": 876.43,
+        "mean_elev_m": 872.82,
+        "relief_m": 5.85,
+        "mean_slope_pct": 5.16,
+        "min_hand_m": 0.0,
+        "mean_hand_m": 1.38,
+        "pct_inundated_at_surge": 54.4,
+        "pct_inundated_100yr": 99.6,
+        "recommended_min_plinth_m": 876.09,
+        "max_plinth_raise_from_low_corner_m": 5.52
+      },
+      "telemetry": {
+        "source_mode": "cached_fresh",
+        "fetched_at_utc": "2026-11-28T05:19:18Z",
+        "current": {
+          "time": "2026-11-28T10:45",
+          "temperature_c": 25.3,
+          "humidity_pct": 62,
+          "precipitation_mm": 0.0,
+          "rain_mm": 0.0,
+          "wind_kmh": 13.1,
+          "weather_code": 3,
+          "weather_label": "Overcast"
+        },
+        "hydro_metrics": {
+          "past_72h_rain_mm": 11.1,
+          "today_rain_mm": 0.0,
+          "next_24h_rain_mm": 0.0,
+          "next_72h_rain_mm": 0.0,
+          "peak_daily_forecast_mm": 1.5,
+          "max_hourly_intensity_mm": 0.0,
+          "soil_moisture_0_7cm": 0.379,
+          "soil_moisture_7_28cm": 0.338,
+          "river_discharge_m3s": 0.2,
+          "peak_forecast_discharge_m3s": 0.2,
+          "discharge_ratio": 0.99
+        },
+        "risk": {
+          "score": 50,
+          "topo_component": 39.7,
+          "weather_component": 10.1,
+          "alert_level": "WATCH",
+          "thresholds": {
+            "site_id": "site_3",
+            "watch_rain_24h_mm": 35.0,
+            "warning_rain_24h_mm": 65.0,
+            "critical_rain_24h_mm": 115.0,
+            "min_safe_freeboard_m": 1.5,
+            "lake_buffer_m": 75.0,
+            "drain_buffer_m": 25.0,
+            "updated_at": "2026-11-27 11:49:25"
+          }
+        }
+      },
+      "checklist_progress": {
+        "done": 3,
+        "total": 6
+      }
+    },
+    {
+      "id": "site_4",
+      "code": "SITE-04",
+      "name": "Site 4 \u2014 Embassy Business Hub (Yelahanka)",
+      "short_name": "Site 4 \u00b7 Yelahanka Hub",
+      "lat": 13.111776,
+      "lon": 77.600625,
+      "corridor": "North Bengaluru \u00b7 Yelahanka / Akash Ward",
+      "asset_type": "Commercial / Mixed Real Estate",
+      "default_parcel_radius_m": 95,
+      "locality_full": "Embassy Business Hub, Akash Ward, Bengaluru North City Corporation, Bengaluru, Yelahanka taluku, Bengaluru Urban, Karnataka, 560064, India",
+      "address": {
+        "commercial": "Embassy Business Hub",
+        "suburb": "Akash Ward",
+        "city_district": "Bengaluru North City Corporation",
+        "city": "Bengaluru",
+        "county": "Yelahanka taluku",
+        "state_district": "Bengaluru Urban",
+        "state": "Karnataka",
+        "ISO3166-2-lvl4": "IN-KA",
+        "postcode": "560064",
+        "country": "India",
+        "country_code": "in"
+      },
+      "dem": {
+        "site_id": "site_4",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          632,
+          715
+        ],
+        "resolution_m": {
+          "x": 4.65,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 13.100900868707855,
+          "north": 13.12727422085118,
+          "west": 77.58547067642212,
+          "east": 77.61611223220825
+        },
+        "site_elev_dem_m": 906.01,
+        "min_elev_m": 693.5,
+        "max_elev_m": 930.98,
+        "mean_elev_m": 905.73,
+        "npz_file": "data/dem/site_4_dem.npz"
+      },
+      "overlay_bounds": [
+        [
+          13.100900868707855,
+          77.58547067642212
+        ],
+        [
+          13.12727422085118,
+          77.61611223220825
+        ]
+      ],
+      "site_elev_m": 906.01,
+      "copernicus_elev_m": 901.0,
+      "site_hand_m": 4.2,
+      "site_slope_pct": 1.63,
+      "nearest_waterbody": {
+        "osm_id": "relation/10179602",
+        "name": "Yelahanka Lake",
+        "category": "waterbody",
+        "kind": "lake",
+        "is_significant": true,
+        "distance_from_center_m": 68.2,
+        "distance_from_parcel_m": 0.8,
+        "closest_point": {
+          "lat": 13.1116186,
+          "lon": 77.6000168
+        },
+        "bearing_deg": 255.1,
+        "direction": "W",
+        "water_surface_elev_m": 896.04,
+        "site_freeboard_m": 9.97,
+        "area_ha": 96.8
+      },
+      "nearest_major_lake": {
+        "osm_id": "relation/10179602",
+        "name": "Yelahanka Lake",
+        "category": "waterbody",
+        "kind": "lake",
+        "is_significant": true,
+        "distance_from_center_m": 68.2,
+        "distance_from_parcel_m": 0.8,
+        "closest_point": {
+          "lat": 13.1116186,
+          "lon": 77.6000168
+        },
+        "bearing_deg": 255.1,
+        "direction": "W",
+        "water_surface_elev_m": 896.04,
+        "site_freeboard_m": 9.97,
+        "area_ha": 96.8
+      },
+      "nearest_drain": {
+        "osm_id": "way/1245778200",
+        "name": "Unnamed Stream",
+        "category": "waterway",
+        "kind": "stream",
+        "is_significant": true,
+        "distance_from_center_m": 104.9,
+        "distance_from_parcel_m": 2.2,
+        "closest_point": {
+          "lat": 13.1108426,
+          "lon": 77.6007991
+        },
+        "bearing_deg": 169.7,
+        "direction": "S",
+        "water_surface_elev_m": 902.87,
+        "site_freeboard_m": 3.14,
+        "area_ha": null
+      },
+      "buffer_compliance": {
+        "status": "HIGH EXPOSURE \u00b7 INSIDE PRIMARY BUFFER",
+        "tier": "critical",
+        "nearest_lake_parcel_dist_m": 0.8,
+        "nearest_any_water_parcel_dist_m": 0.8,
+        "nearest_drain_parcel_dist_m": 2.2,
+        "lake_rmp_30m_ok": false,
+        "lake_ngt_75m_ok": false,
+        "drain_rmp_25m_ok": false
+      },
+      "water_counts": {
+        "waterbodies_within_2_5km": 35,
+        "all_water_features_2_5km": 58,
+        "waterways_within_2_5km": 78,
+        "within_500m": 9,
+        "within_250m": 4
+      },
+      "parcel": {
+        "site_id": "site_4",
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                77.5997488,
+                13.1110457
+              ],
+              [
+                77.6015012,
+                13.1110457
+              ],
+              [
+                77.6015012,
+                13.1125063
+              ],
+              [
+                77.5997488,
+                13.1125063
+              ],
+              [
+                77.5997488,
+                13.1110457
+              ]
+            ]
+          ]
+        },
+        "is_custom": false,
+        "label": "Default Survey Envelope (Editable)",
+        "updated_at": "2026-11-27 13:25:26"
+      },
+      "parcel_stats": {
+        "area_m2": 30684.4,
+        "area_acres": 7.58,
+        "area_sqft": 330284.0,
+        "min_elev_m": 892.59,
+        "max_elev_m": 910.0,
+        "mean_elev_m": 904.31,
+        "relief_m": 17.41,
+        "mean_slope_pct": 8.48,
+        "min_hand_m": 0.0,
+        "mean_hand_m": 2.74,
+        "pct_inundated_at_surge": 25.2,
+        "pct_inundated_100yr": 75.2,
+        "recommended_min_plinth_m": 906.61,
+        "max_plinth_raise_from_low_corner_m": 14.02
+      },
+      "telemetry": {
+        "source_mode": "cached_fresh",
+        "fetched_at_utc": "2026-11-28T05:19:22Z",
+        "current": {
+          "time": "2026-11-28T10:45",
+          "temperature_c": 25.9,
+          "humidity_pct": 59,
+          "precipitation_mm": 0.0,
+          "rain_mm": 0.0,
+          "wind_kmh": 13.5,
+          "weather_code": 3,
+          "weather_label": "Overcast"
+        },
+        "hydro_metrics": {
+          "past_72h_rain_mm": 15.0,
+          "today_rain_mm": 0.0,
+          "next_24h_rain_mm": 0.0,
+          "next_72h_rain_mm": 0.0,
+          "peak_daily_forecast_mm": 1.5,
+          "max_hourly_intensity_mm": 0.0,
+          "soil_moisture_0_7cm": 0.34,
+          "soil_moisture_7_28cm": 0.332,
+          "river_discharge_m3s": 0.47,
+          "peak_forecast_discharge_m3s": 0.47,
+          "discharge_ratio": 1.13
+        },
+        "risk": {
+          "score": 28,
+          "topo_component": 18.8,
+          "weather_component": 9.1,
+          "alert_level": "NORMAL",
+          "thresholds": {
+            "site_id": "site_4",
+            "watch_rain_24h_mm": 35.0,
+            "warning_rain_24h_mm": 65.0,
+            "critical_rain_24h_mm": 115.0,
+            "min_safe_freeboard_m": 1.5,
+            "lake_buffer_m": 75.0,
+            "drain_buffer_m": 25.0,
+            "updated_at": "2026-11-27 11:49:25"
+          }
+        }
+      },
+      "checklist_progress": {
+        "done": 3,
+        "total": 6
+      }
+    },
+    {
+      "id": "site_5",
+      "code": "SITE-05",
+      "name": "Site 5 \u2014 Embassy Springs (Nagamangala)",
+      "short_name": "Site 5 \u00b7 Nagamangala",
+      "lat": 13.211509971313811,
+      "lon": 77.61833500695299,
+      "corridor": "North Bengaluru \u00b7 Devanahalli / Airport Corridor",
+      "asset_type": "Integrated Township / Residential",
+      "default_parcel_radius_m": 110,
+      "locality_full": "Embassy Springs, Nagamangala, Devanahalli taluku, Bengaluru North, Karnataka, 562110, India",
+      "address": {
+        "residential": "Embassy Springs",
+        "village": "Nagamangala",
+        "county": "Devanahalli taluku",
+        "state_district": "Bengaluru North",
+        "state": "Karnataka",
+        "ISO3166-2-lvl4": "IN-KA",
+        "postcode": "562110",
+        "country": "India",
+        "country_code": "in"
+      },
+      "dem": {
+        "site_id": "site_5",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          714,
+          619
+        ],
+        "resolution_m": {
+          "x": 4.65,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 13.197185414260435,
+          "north": 13.226974130887198,
+          "west": 77.60285139083862,
+          "east": 77.62937307357788
+        },
+        "site_elev_dem_m": 929.57,
+        "min_elev_m": 895.69,
+        "max_elev_m": 941.29,
+        "mean_elev_m": 920.8,
+        "npz_file": "data/dem/site_5_dem.npz"
+      },
+      "overlay_bounds": [
+        [
+          13.197185414260435,
+          77.60285139083862
+        ],
+        [
+          13.226974130887198,
+          77.62937307357788
+        ]
+      ],
+      "site_elev_m": 929.57,
+      "copernicus_elev_m": 929.0,
+      "site_hand_m": 13.2,
+      "site_slope_pct": 5.81,
+      "nearest_waterbody": {
+        "osm_id": "way/1241122334",
+        "name": "Unnamed Lake",
+        "category": "waterbody",
+        "kind": "lake",
+        "is_significant": true,
+        "distance_from_center_m": 496.2,
+        "distance_from_parcel_m": 360.3,
+        "closest_point": {
+          "lat": 13.2077424,
+          "lon": 77.6208215
+        },
+        "bearing_deg": 147.3,
+        "direction": "SE",
+        "water_surface_elev_m": 935.14,
+        "site_freeboard_m": -5.57,
+        "area_ha": 0.37
+      },
+      "nearest_major_lake": {
+        "osm_id": "way/1076391830",
+        "name": "Unnamed Lake",
+        "category": "waterbody",
+        "kind": "lake",
+        "is_significant": true,
+        "distance_from_center_m": 634.5,
+        "distance_from_parcel_m": 496.2,
+        "closest_point": {
+          "lat": 13.2139877,
+          "lon": 77.6130545
+        },
+        "bearing_deg": 295.7,
+        "direction": "NW",
+        "water_surface_elev_m": 912.34,
+        "site_freeboard_m": 17.23,
+        "area_ha": 4.29
+      },
+      "nearest_drain": {
+        "osm_id": "way/1244965475",
+        "name": "Unnamed Stream",
+        "category": "waterway",
+        "kind": "stream",
+        "is_significant": true,
+        "distance_from_center_m": 2061.9,
+        "distance_from_parcel_m": 1968.1,
+        "closest_point": {
+          "lat": 13.1928653,
+          "lon": 77.6180231
+        },
+        "bearing_deg": 180.9,
+        "direction": "S",
+        "water_surface_elev_m": null,
+        "site_freeboard_m": null,
+        "area_ha": null
+      },
+      "buffer_compliance": {
+        "status": "COMPLIANT \u00b7 OUTSIDE STATUTORY BUFFERS",
+        "tier": "safe",
+        "nearest_lake_parcel_dist_m": 496.2,
+        "nearest_any_water_parcel_dist_m": 360.3,
+        "nearest_drain_parcel_dist_m": 1968.1,
+        "lake_rmp_30m_ok": true,
+        "lake_ngt_75m_ok": true,
+        "drain_rmp_25m_ok": true
+      },
+      "water_counts": {
+        "waterbodies_within_2_5km": 21,
+        "all_water_features_2_5km": 166,
+        "waterways_within_2_5km": 8,
+        "within_500m": 1,
+        "within_250m": 0
+      },
+      "parcel": {
+        "site_id": "site_5",
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                77.61732,
+                13.2106644
+              ],
+              [
+                77.61935,
+                13.2106644
+              ],
+              [
+                77.61935,
+                13.2123556
+              ],
+              [
+                77.61732,
+                13.2123556
+              ],
+              [
+                77.61732,
+                13.2106644
+              ]
+            ]
+          ]
+        },
+        "is_custom": false,
+        "label": "Default Survey Envelope (Editable)",
+        "updated_at": "2026-11-27 11:49:25"
+      },
+      "parcel_stats": {
+        "area_m2": 41140.3,
+        "area_acres": 10.17,
+        "area_sqft": 442831.0,
+        "min_elev_m": 924.56,
+        "max_elev_m": 932.37,
+        "mean_elev_m": 928.81,
+        "relief_m": 7.81,
+        "mean_slope_pct": 5.38,
+        "min_hand_m": 8.24,
+        "mean_hand_m": 12.36,
+        "pct_inundated_at_surge": 0.0,
+        "pct_inundated_100yr": 0.0,
+        "recommended_min_plinth_m": 930.17,
+        "max_plinth_raise_from_low_corner_m": 5.61
+      },
+      "telemetry": {
+        "source_mode": "cached_refreshing",
+        "fetched_at_utc": "2026-11-27T19:40:42Z",
+        "current": {
+          "time": "2026-11-28T01:00",
+          "temperature_c": 20.8,
+          "humidity_pct": 91,
+          "precipitation_mm": 0.0,
+          "rain_mm": 0.0,
+          "wind_kmh": 14.6,
+          "weather_code": 3,
+          "weather_label": "Overcast"
+        },
+        "hydro_metrics": {
+          "past_72h_rain_mm": 13.9,
+          "today_rain_mm": 0.0,
+          "next_24h_rain_mm": 0.0,
+          "next_72h_rain_mm": 0.0,
+          "peak_daily_forecast_mm": 0.9,
+          "max_hourly_intensity_mm": 0.0,
+          "soil_moisture_0_7cm": 0.371,
+          "soil_moisture_7_28cm": 0.31,
+          "river_discharge_m3s": 0.16,
+          "peak_forecast_discharge_m3s": 0.16,
+          "discharge_ratio": 0.95
+        },
+        "risk": {
+          "score": 10,
+          "topo_component": 0.0,
+          "weather_component": 9.9,
+          "alert_level": "NORMAL",
+          "thresholds": {
+            "site_id": "site_5",
+            "watch_rain_24h_mm": 35.0,
+            "warning_rain_24h_mm": 65.0,
+            "critical_rain_24h_mm": 115.0,
+            "min_safe_freeboard_m": 1.5,
+            "lake_buffer_m": 75.0,
+            "drain_buffer_m": 25.0,
+            "updated_at": "2026-11-27 11:49:25"
+          }
+        }
+      },
+      "checklist_progress": {
+        "done": 3,
+        "total": 6
+      }
+    },
+    {
+      "id": "site_6",
+      "code": "SITE-06",
+      "name": "Site 6 \u2014 Bandikodigehalli (SH-104)",
+      "short_name": "Site 6 \u00b7 Bandikodigehalli",
+      "lat": 13.168496,
+      "lon": 77.690543,
+      "corridor": "North-East Bengaluru \u00b7 Bagalur / SH-104",
+      "asset_type": "Residential / Commercial Land Parcel",
+      "default_parcel_radius_m": 95,
+      "locality_full": "SH104, Bandikodigehalli, Bande Kodigehalli, Yelahanka taluku, Bengaluru Urban, Karnataka, 562149, India",
+      "address": {
+        "road": "SH104",
+        "city_district": "Bandikodigehalli",
+        "village": "Bande Kodigehalli",
+        "county": "Yelahanka taluku",
+        "state_district": "Bengaluru Urban",
+        "state": "Karnataka",
+        "ISO3166-2-lvl4": "IN-KA",
+        "postcode": "562149",
+        "country": "India",
+        "country_code": "in"
+      },
+      "dem": {
+        "site_id": "site_6",
+        "source": "AWS Terrain-RGB Terrarium z15 (SRTM/Copernicus fused)",
+        "shape": [
+          709,
+          722
+        ],
+        "resolution_m": {
+          "x": 4.65,
+          "y": 4.62
+        },
+        "bounds": {
+          "south": 13.154396950049604,
+          "north": 13.183981959830033,
+          "west": 77.67507791519165,
+          "east": 77.70601987838745
+        },
+        "site_elev_dem_m": 896.57,
+        "min_elev_m": 452.49,
+        "max_elev_m": 922.87,
+        "mean_elev_m": 896.69,
+        "npz_file": "data/dem/site_6_dem.npz"
+      },
+      "overlay_bounds": [
+        [
+          13.154396950049604,
+          77.67507791519165
+        ],
+        [
+          13.183981959830033,
+          77.70601987838745
+        ]
+      ],
+      "site_elev_m": 896.57,
+      "copernicus_elev_m": 896.0,
+      "site_hand_m": 6.46,
+      "site_slope_pct": 11.89,
+      "nearest_waterbody": {
+        "osm_id": "way/1178019372",
+        "name": "Unnamed Pond",
+        "category": "waterbody",
+        "kind": "pond",
+        "is_significant": true,
+        "distance_from_center_m": 388.2,
+        "distance_from_parcel_m": 272.8,
+        "closest_point": {
+          "lat": 13.1715471,
+          "lon": 77.6923142
+        },
+        "bearing_deg": 29.5,
+        "direction": "NE",
+        "water_surface_elev_m": 888.01,
+        "site_freeboard_m": 8.56,
+        "area_ha": 0.42
+      },
+      "nearest_major_lake": {
+        "osm_id": "way/1098027805",
+        "name": "Unnamed Wetland",
+        "category": "waterbody",
+        "kind": "wetland",
+        "is_significant": true,
+        "distance_from_center_m": 823.2,
+        "distance_from_parcel_m": 716.8,
+        "closest_point": {
+          "lat": 13.1754683,
+          "lon": 77.6932043
+        },
+        "bearing_deg": 20.4,
+        "direction": "N",
+        "water_surface_elev_m": 880.4,
+        "site_freeboard_m": 16.17,
+        "area_ha": 77.76
+      },
+      "nearest_drain": {
+        "osm_id": "way/1303880893",
+        "name": "Unnamed Drain",
+        "category": "waterway",
+        "kind": "drain",
+        "is_significant": true,
+        "distance_from_center_m": 581.4,
+        "distance_from_parcel_m": 457.8,
+        "closest_point": {
+          "lat": 13.1723474,
+          "lon": 77.694194
+        },
+        "bearing_deg": 42.7,
+        "direction": "NE",
+        "water_surface_elev_m": 884.95,
+        "site_freeboard_m": 11.62,
+        "area_ha": null
+      },
+      "buffer_compliance": {
+        "status": "COMPLIANT \u00b7 OUTSIDE STATUTORY BUFFERS",
+        "tier": "safe",
+        "nearest_lake_parcel_dist_m": 716.8,
+        "nearest_any_water_parcel_dist_m": 272.8,
+        "nearest_drain_parcel_dist_m": 457.8,
+        "lake_rmp_30m_ok": true,
+        "lake_ngt_75m_ok": true,
+        "drain_rmp_25m_ok": true
+      },
+      "water_counts": {
+        "waterbodies_within_2_5km": 20,
+        "all_water_features_2_5km": 93,
+        "waterways_within_2_5km": 21,
+        "within_500m": 1,
+        "within_250m": 0
+      },
+      "parcel": {
+        "site_id": "site_6",
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                77.6896666,
+                13.1677657
+              ],
+              [
+                77.6914194,
+                13.1677657
+              ],
+              [
+                77.6914194,
+                13.1692263
+              ],
+              [
+                77.6896666,
+                13.1692263
+              ],
+              [
+                77.6896666,
+                13.1677657
+              ]
+            ]
+          ]
+        },
+        "is_custom": false,
+        "label": "Default Survey Envelope (Editable)",
+        "updated_at": "2026-11-27 11:49:25"
+      },
+      "parcel_stats": {
+        "area_m2": 30684.4,
+        "area_acres": 7.58,
+        "area_sqft": 330283.0,
+        "min_elev_m": 892.0,
+        "max_elev_m": 902.34,
+        "mean_elev_m": 895.98,
+        "relief_m": 10.34,
+        "mean_slope_pct": 6.17,
+        "min_hand_m": 2.41,
+        "mean_hand_m": 6.05,
+        "pct_inundated_at_surge": 0.0,
+        "pct_inundated_100yr": 23.9,
+        "recommended_min_plinth_m": 897.17,
+        "max_plinth_raise_from_low_corner_m": 5.17
+      },
+      "telemetry": {
+        "source_mode": "cached_refreshing",
+        "fetched_at_utc": "2026-11-27T19:40:45Z",
+        "current": {
+          "time": "2026-11-28T01:00",
+          "temperature_c": 20.8,
+          "humidity_pct": 91,
+          "precipitation_mm": 0.0,
+          "rain_mm": 0.0,
+          "wind_kmh": 13.8,
+          "weather_code": 3,
+          "weather_label": "Overcast"
+        },
+        "hydro_metrics": {
+          "past_72h_rain_mm": 12.3,
+          "today_rain_mm": 0.0,
+          "next_24h_rain_mm": 0.0,
+          "next_72h_rain_mm": 0.0,
+          "peak_daily_forecast_mm": 0.9,
+          "max_hourly_intensity_mm": 0.0,
+          "soil_moisture_0_7cm": 0.349,
+          "soil_moisture_7_28cm": 0.304,
+          "river_discharge_m3s": 0.34,
+          "peak_forecast_discharge_m3s": 0.34,
+          "discharge_ratio": 1.09
+        },
+        "risk": {
+          "score": 9,
+          "topo_component": 0.0,
+          "weather_component": 9.2,
+          "alert_level": "NORMAL",
+          "thresholds": {
+            "site_id": "site_6",
+            "watch_rain_24h_mm": 35.0,
+            "warning_rain_24h_mm": 65.0,
+            "critical_rain_24h_mm": 115.0,
+            "min_safe_freeboard_m": 1.5,
+            "lake_buffer_m": 75.0,
+            "drain_buffer_m": 25.0,
+            "updated_at": "2026-11-27 11:49:25"
+          }
+        }
+      },
+      "checklist_progress": {
+        "done": 3,
+        "total": 6
+      }
+    }
+  ],
+  "buffer_norms": {
+    "lake_rmp_m": 30.0,
+    "lake_ngt_m": 75.0,
+    "drain_primary_rmp_m": 50.0,
+    "drain_secondary_rmp_m": 25.0,
+    "drain_tertiary_rmp_m": 15.0,
+    "drain_gazette_2025_primary_m": 15.0,
+    "drain_gazette_2025_secondary_m": 10.0,
+    "drain_gazette_2025_tertiary_m": 5.0
+  },
+  "flood_scenarios": [
+    {
+      "id": "baseline",
+      "label": "Dry / Normal FTL",
+      "surge_m": 0.0,
+      "return_period": "Baseline",
+      "description": "Normal Full Tank Level / baseline channel stage"
+    },
+    {
+      "id": "10yr",
+      "label": "10-Yr Monsoon (+0.8m)",
+      "surge_m": 0.8,
+      "return_period": "10-Year",
+      "description": "Heavy seasonal monsoon runoff surge"
+    },
+    {
+      "id": "25yr",
+      "label": "25-Yr Storm (+1.5m)",
+      "surge_m": 1.5,
+      "return_period": "25-Year",
+      "description": "Severe urban storm & lake surplus overflow"
+    },
+    {
+      "id": "50yr",
+      "label": "50-Yr Flood (+2.5m)",
+      "surge_m": 2.5,
+      "return_period": "50-Year",
+      "description": "Extreme cloudburst / multi-lake cascade surge"
+    },
+    {
+      "id": "100yr",
+      "label": "100-Yr PMF (+4.0m)",
+      "surge_m": 4.0,
+      "return_period": "100-Year",
+      "description": "Probable maximum design flood benchmark"
+    }
+  ],
+  "timestamp_utc": "2026-11-28T05:40:00Z"
+}

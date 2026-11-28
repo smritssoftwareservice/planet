@@ -40,6 +40,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 DATA_DIR = ROOT_DIR / "data"
 MAPS_DIR = ROOT_DIR / "handover_package" / "maps"
 MANIFEST_PATH = DATA_DIR / "sites_manifest.json"
+PORTFOLIO_CACHE_PATH = DATA_DIR / "portfolio_cache.json"
 
 app = Flask(
     __name__,
@@ -92,8 +93,15 @@ def health() -> Response:
 
 @app.get("/api/sites")
 def list_sites() -> Response:
-    manifest = _load_manifest().get("sites", {})
     force_refresh = request.args.get("refresh") == "1"
+    if not force_refresh and PORTFOLIO_CACHE_PATH.exists():
+        try:
+            cached_data = json.loads(PORTFOLIO_CACHE_PATH.read_text(encoding="utf-8"))
+            return jsonify(cached_data)
+        except Exception:
+            pass
+
+    manifest = _load_manifest().get("sites", {})
     portfolio = []
 
     for site in CLIENT_SITES:
