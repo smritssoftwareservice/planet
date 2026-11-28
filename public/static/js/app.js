@@ -373,6 +373,8 @@ async function loadPortfolio(refresh = false) {
   try {
     const data = await apiJson(`/api/sites${refresh ? "?refresh=1" : ""}`);
     state.sites = data.sites || [];
+    state.floodScenarios = data.flood_scenarios || [];
+    state.bufferNorms = data.buffer_norms || [];
     renderPortfolioKPIs();
     renderSiteCards();
     renderPortfolioMarkers();
@@ -747,8 +749,20 @@ function renderDetailPanels(d) {
 
 function renderScenarioTable(d) {
   const scBody = document.getElementById("scenario-table-body");
+  if (!scBody) return;
   scBody.innerHTML = "";
-  for (const sc of d.scenario_matrix) {
+  const list = (Array.isArray(d?.scenario_matrix) && d.scenario_matrix.length)
+    ? d.scenario_matrix
+    : (state.floodScenarios || []).map((sc) => ({
+        ...sc,
+        site_depth_m: 0,
+        freeboard_remaining_m: Math.max(0, Number((d?.site_hand_m ?? 2) - sc.surge_m).toFixed(2)),
+        pct_inundated_250m: 0,
+        pct_inundated_500m: 0,
+        parcel_pct_inundated: 0,
+      }));
+
+  for (const sc of list) {
     const tr = document.createElement("tr");
     tr.tabIndex = 0;
     if (Math.abs(sc.surge_m - state.surgeM) < 0.05) {
@@ -756,9 +770,9 @@ function renderScenarioTable(d) {
     }
     tr.innerHTML = `
       <td><strong>${escapeHtml(sc.label)}</strong></td>
-      <td class="mono" style="color:${sc.site_depth_m > 0 ? "#fecdd3" : "#86efac"};">${sc.site_depth_m} m</td>
-      <td class="mono">${sc.parcel_pct_inundated}%</td>
-      <td class="mono">${sc.pct_inundated_500m}%</td>
+      <td class="mono" style="color:${(sc.site_depth_m || 0) > 0 ? "#fecdd3" : "#86efac"};">${sc.site_depth_m ?? 0} m</td>
+      <td class="mono">${sc.parcel_pct_inundated ?? 0}%</td>
+      <td class="mono">${sc.pct_inundated_500m ?? 0}%</td>
     `;
     const applyRow = () => setSurgeLevel(sc.surge_m);
     tr.addEventListener("click", applyRow);
