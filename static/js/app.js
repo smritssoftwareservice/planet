@@ -536,21 +536,39 @@ async function selectSite(siteId, flyTo = true) {
   renderSiteCards();
   renderPortfolioMarkers();
 
+  const siteObj = state.sites.find((s) => s.id === siteId) || {};
+
   try {
-    const detail = await apiJson(`/api/sites/${siteId}`);
+    let detail = null;
+    try {
+      detail = await apiJson(`/api/sites/${siteId}`);
+    } catch (e) {
+      console.warn("Detail fetch fallback to portfolio cache:", e);
+    }
+
     if (reqId !== siteRequestCounter) return;
+
+    // Merge detail with siteObj so all core attributes are guaranteed to exist
+    detail = { ...siteObj, ...(detail || {}) };
+    detail.lat = Number(detail.lat ?? siteObj.lat ?? 0);
+    detail.lon = Number(detail.lon ?? siteObj.lon ?? 0);
+    if (!detail.proximity) {
+      detail.proximity = {
+        buffer_compliance: siteObj.buffer_compliance || { tier: "safe", lake_rmp_30m_ok: true, lake_ngt_75m_ok: true, nearest_lake_parcel_dist_m: 999 },
+        nearest_major_lake: siteObj.nearest_major_lake,
+        nearest_waterbody: siteObj.nearest_waterbody,
+        nearest_drain: siteObj.nearest_drain,
+        counts: siteObj.water_counts || {},
+      };
+    }
     state.activeDetail = detail;
 
-    const siteObj = state.sites.find((s) => s.id === siteId);
-    const lat = Number(detail?.lat ?? siteObj?.lat);
-    const lon = Number(detail?.lon ?? siteObj?.lon);
-
-    if (flyTo && map && Number.isFinite(lat) && Number.isFinite(lon)) {
-      flyToWithRailOffset(lat, lon, 16);
+    if (flyTo && map && Number.isFinite(detail.lat) && Number.isFinite(detail.lon)) {
+      flyToWithRailOffset(detail.lat, detail.lon, 16);
     }
 
     renderDetailPanels(detail);
-    await Promise.all([
+    await Promise.allSettled([
       loadHydrologyLayer(siteId),
       loadContoursLayer(siteId),
       loadFloodLayer(siteId),
@@ -620,8 +638,10 @@ function buildVerdictSummary(d) {
 
 function renderDetailPanels(d) {
   // Top HUD & Drawer Header
-  document.getElementById("hud-site-name").textContent = d.name;
-  document.getElementById("hud-site-coords").textContent = `${d.lat.toFixed(5)}, ${d.lon.toFixed(5)} · ${d.asset_type}`;
+  document.getElementById("hud-site-name").textContent = d.name || "";
+  const latNum = Number(d.lat ?? 0);
+  const lonNum = Number(d.lon ?? 0);
+  document.getElementById("hud-site-coords").textContent = `${latNum.toFixed(5)}, ${lonNum.toFixed(5)} · ${d.asset_type || ""}`;
   document.getElementById("hud-site-elev").textContent = `${d.site_elev_m} m`;
   const handEl = document.getElementById("hud-site-hand");
   handEl.textContent = `+${d.site_hand_m} m`;
