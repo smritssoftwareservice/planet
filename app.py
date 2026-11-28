@@ -275,6 +275,7 @@ def get_overlay_png(site_id: str, mode: str) -> tuple[Response, int] | Response:
 
 
 @app.get("/api/sites/<site_id>/cross-section")
+@app.get("/api/sites/<site_id>/cross_section")
 def get_cross_section(site_id: str) -> tuple[Response, int] | Response:
     if not _get_site_or_404(site_id):
         return jsonify({"error": "Site not found"}), 404
@@ -333,10 +334,12 @@ def save_thresholds(site_id: str) -> tuple[Response, int] | Response:
     return jsonify({"thresholds": cfg, "risk": tel["risk"]})
 
 
-@app.post("/api/sites/<site_id>/inspections")
+@app.route("/api/sites/<site_id>/inspections", methods=["GET", "POST"])
 def create_inspection(site_id: str) -> tuple[Response, int] | Response:
     if not _get_site_or_404(site_id):
         return jsonify({"error": "Site not found"}), 404
+    if request.method == "GET":
+        return jsonify({"inspections": list_inspections(site_id)})
     data = request.get_json(silent=True) or {}
     notes = str(data.get("notes", "")).strip()
     if not notes:
@@ -353,10 +356,12 @@ def create_inspection(site_id: str) -> tuple[Response, int] | Response:
     return jsonify({"inspection": row, "inspections": list_inspections(site_id)}), 201
 
 
-@app.post("/api/sites/<site_id>/checklist")
+@app.route("/api/sites/<site_id>/checklist", methods=["GET", "POST"])
 def toggle_checklist(site_id: str) -> tuple[Response, int] | Response:
     if not _get_site_or_404(site_id):
         return jsonify({"error": "Site not found"}), 404
+    if request.method == "GET":
+        return jsonify({"checklist": get_checklist(site_id)})
     data = request.get_json(silent=True) or {}
     key = data.get("item_key")
     if not key:
