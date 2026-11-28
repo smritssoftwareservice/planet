@@ -545,7 +545,11 @@ async function selectSite(siteId, flyTo = true) {
     try {
       detail = await apiJson(`/api/sites/${siteId}`);
     } catch (e) {
-      console.warn("Detail fetch fallback to portfolio cache:", e);
+      console.warn("Detail fetch fallback to cache:", e);
+      try {
+        const fallbackAll = await apiJson("/data/site_details_cache.json");
+        detail = fallbackAll[siteId];
+      } catch {}
     }
 
     if (reqId !== siteRequestCounter) return;
@@ -554,6 +558,16 @@ async function selectSite(siteId, flyTo = true) {
     detail = { ...siteObj, ...(detail || {}) };
     detail.lat = Number(detail.lat ?? siteObj.lat ?? 0);
     detail.lon = Number(detail.lon ?? siteObj.lon ?? 0);
+    if (!detail.scenario_matrix || !detail.scenario_matrix.length) {
+      detail.scenario_matrix = siteObj.scenario_matrix || (state.floodScenarios || []).map((sc) => ({
+        ...sc,
+        site_depth_m: 0,
+        freeboard_remaining_m: Math.max(0, Number((detail.site_hand_m ?? 2) - sc.surge_m).toFixed(2)),
+        pct_inundated_250m: 0,
+        pct_inundated_500m: 0,
+        parcel_pct_inundated: 0,
+      }));
+    }
     if (!detail.proximity) {
       detail.proximity = {
         buffer_compliance: siteObj.buffer_compliance || { tier: "safe", lake_rmp_30m_ok: true, lake_ngt_75m_ok: true, nearest_lake_parcel_dist_m: 999 },
@@ -1551,8 +1565,8 @@ async function openExecutiveReport(openerEl = null) {
     const siteSheetsHtml = details
       .map((d) => {
         const nw = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody;
-        const sc100 = d.scenario_matrix.find((x) => x.id === "100yr") || {};
-        const sc25 = d.scenario_matrix.find((x) => x.id === "25yr") || {};
+        const sc100 = (d.scenario_matrix || []).find((x) => x.id === "100yr") || {};
+        const sc25 = (d.scenario_matrix || []).find((x) => x.id === "25yr") || {};
         return `
         <div class="report-site-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
