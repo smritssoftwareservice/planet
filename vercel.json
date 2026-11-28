@@ -2,19 +2,12 @@
   "functions": {
     "api/index.py": {
       "includeFiles": "data/**,templates/**,handover_package/**"
-    },
-    "api/sites.py": {
-      "includeFiles": "data/**,templates/**,handover_package/**"
     }
   },
   "rewrites": [
     {
-      "source": "/static/:path*",
-      "destination": "/static/:path*"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/api/index"
+      "source": "/api/(.*)",
+      "destination": "/api/index?__api_path=$1"
     }
   ]
 }

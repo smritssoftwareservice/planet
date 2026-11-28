@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TerraFlood GIS — Real Estate Flood Risk &amp; Plot Handover Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <a href="#map" class="skip-link">Skip to interactive flood map</a>
+  <svg id="liquid-glass-svg" width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0;pointer-events:none">
+    <defs>
+      <filter id="liquid-glass-refract" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="3" result="noise">
+          <animate attributeName="baseFrequency" dur="18s" values="0.008 0.012;0.012 0.008;0.008 0.012" repeatCount="indefinite" />
+        </feTurbulence>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Top Command Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <button id="btn-toggle-left" class="icon-toggle-btn is-open" type="button" title="Show or hide Sites &amp; Layers panel" aria-label="Toggle Sites and Layers panel" aria-expanded="true" aria-controls="left-sidebar">
+        <svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M9 4v16" />
+        </svg>
+        <span class="btn-label-desktop">Sites</span>
+      </button>
+
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M3 16c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3-1.5 3-1.5" stroke="#fff" stroke-width="2" stroke-linecap="round" />
+          <path d="M3 11c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3-1.5 3-1.5" stroke="#a5f3fc" stroke-width="1.8" stroke-linecap="round" />
+          <path d="M5 6.5c2-1.8 4-1.8 6 0s4 1.8 6 0 2-1 2-1" stroke="#fde68a" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+      </div>
+
+      <div class="brand-copy">
+        <h1 class="brand-title">
+          <span>TerraFlood GIS</span>
+          <span class="pill-tag">6-Site Handover</span>
+        </h1>
+        <div class="brand-sub">Flood Contour Screening, Lake Setbacks &amp; Live Weather · Bengaluru</div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-portfolio-view" class="btn" type="button" title="Zoom out to compare all 6 real estate sites on the map">
+        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+        </svg>
+        <span>All 6 Sites</span>
+      </button>
+
+      <button id="btn-refresh-weather" class="btn btn-teal" type="button" title="Fetch latest Open-Meteo rainfall &amp; GloFAS river flow">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span id="refresh-label">Sync Weather</span>
+      </button>
+
+      <div class="dropdown-wrap" id="export-dropdown-wrap">
+        <button id="btn-export-menu" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu">
+          <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4" />
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          </svg>
+          <span>Export</span>
+          <svg class="icon-svg caret-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        <div id="export-menu" class="dropdown-menu glass-panel" role="menu" aria-labelledby="btn-export-menu">
+          <a href="/api/export/portfolio.csv" class="dropdown-item" role="menuitem">
+            <span>All 6 Sites Matrix (CSV)</span>
+            <small>Spreadsheet metrics &amp; plinth summary</small>
+          </a>
+          <button id="btn-export-geojson" class="dropdown-item" type="button" role="menuitem">
+            <span>Active Site GIS Layers (GeoJSON)</span>
+            <small>Contours, flood zones &amp; plot polygon</small>
+          </button>
+          <a id="menu-download-site-map" href="/api/maps/site_1.png?download=1" class="dropdown-item" role="menuitem">
+            <span>Active Site Print Map (PNG)</span>
+            <small>240 DPI high-resolution contour sheet</small>
+          </a>
+          <a href="/api/maps/portfolio.png?download=1" class="dropdown-item" role="menuitem">
+            <span>Portfolio Overview Map (PNG)</span>
+            <small>All 6 sites across Greater Bengaluru</small>
+          </a>
+        </div>
+      </div>
+
+      <button id="btn-open-report" class="btn btn-primary" type="button">
+        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6M8 13h8M8 17h6" />
+        </svg>
+        <span>Handover Report</span>
+      </button>
+
+      <button id="btn-open-guide" class="btn btn-icon-only" type="button" title="Quick guide and glossary of flood &amp; setback terms" aria-label="Open Quick Guide and Glossary">
+        <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.1-2.4 3.5" />
+          <circle cx="12" cy="17" r="0.6" fill="currentColor" />
+        </svg>
+      </button>
+
+      <button id="btn-toggle-right" class="icon-toggle-btn accent-toggle" type="button" title="Show or hide Site Details inspector" aria-label="Toggle Site Details panel" aria-expanded="false" aria-controls="right-sidebar">
+        <svg class="icon-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M15 4v16" />
+        </svg>
+        <span id="topbar-panel-label">Details</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="workspace" class="workspace">
+    <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+    <!-- Full-Bleed Map Stage -->
+    <section class="map-stage" aria-label="Interactive flood contour map">
+      <div id="map" role="region" tabindex="0" aria-label="Interactive satellite and flood contour map" aria-describedby="map-a11y-summary"></div>
+      <p id="map-a11y-summary" class="sr-only" aria-live="polite">Loading Bengaluru site flood contour status.</p>
+
+      <!-- Top Floating Site Telemetry & Plot Tools HUD -->
+      <div id="map-hud-top" class="map-hud-top">
+        <div class="map-hud-top-row">
+          <div class="hud-pill glass-panel hud-site-pill">
+            <div class="hud-nav-cluster" aria-label="Quick site switcher">
+              <button id="btn-prev-site" class="hud-mini-btn" type="button" title="Previous site" aria-label="Previous site">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <button id="btn-next-site" class="hud-mini-btn" type="button" title="Next site" aria-label="Next site">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+              <button id="btn-recenter-site" class="hud-mini-btn" type="button" title="Recenter map on active site" aria-label="Recenter map on active site">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+              </button>
+            </div>
+
+            <div class="hud-site-block">
+              <div id="hud-site-name" class="hud-site-title">Loading sites...</div>
+              <div class="hud-site-meta-row">
+                <span id="hud-site-coords" class="mono hud-site-sub">—</span>
+                <button id="btn-copy-coords" class="hud-copy-btn" type="button" title="Copy GPS coordinates" aria-label="Copy GPS coordinates">Copy GPS</button>
+              </div>
+            </div>
+
+            <div class="hud-divider" aria-hidden="true"></div>
+
+            <div class="hud-metrics-pair">
+              <div class="hud-kv" title="Terrarium z15 Digital Elevation Model vs Copernicus GLO-90 elevation above sea level">
+                <span class="hud-k">Ground Elev</span>
+                <strong id="hud-site-elev" class="mono hud-v">—</strong>
+              </div>
+              <div class="hud-kv" title="Height Above Nearest Drainage: vertical safety margin above the closest lake or storm drain">
+                <span class="hud-k">Flood Margin</span>
+                <strong id="hud-site-hand" class="mono hud-v">—</strong>
+              </div>
+            </div>
+
+            <div id="hud-alert-badge" class="badge badge-normal">NORMAL</div>
+          </div>
+
+          <div class="hud-pill glass-panel hud-actions-pill">
+            <span class="uhd-badge" title="8K Sub-Pixel Retina GIS Engine Active">
+              <span class="uhd-pulse" aria-hidden="true"></span>
+              <span>8K UHD</span>
+            </span>
+            <button id="btn-draw-parcel" class="btn btn-sm" type="button" title="Click points on the satellite map to trace your exact plot boundary">
+              <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+              <span>Trace Plot Boundary</span>
+            </button>
+            <button id="btn-toggle-legend" class="btn btn-sm" type="button" aria-expanded="false" aria-controls="legend-popover" title="Show or hide flood depth and map symbol key">
+              <span>Map Key</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Contextual Plot Drawing Toolbar (shown only while drawing) -->
+        <div id="draw-helper-bar" class="draw-helper-bar glass-panel" hidden role="region" aria-label="Plot boundary drawing controls">
+          <div class="draw-helper-info">
+            <span class="draw-dot" aria-hidden="true"></span>
+            <div>
+              <strong>Plot Tracing Mode</strong>
+              <span id="draw-status-text">Click corners on the map to outline your plot · 0 points (need 3+)</span>
+            </div>
+          </div>
+          <div class="draw-helper-btns">
+            <button id="btn-undo-parcel-pt" class="btn btn-sm" type="button" disabled>Undo Point</button>
+            <button id="btn-finish-parcel" class="btn btn-sm btn-primary" type="button" disabled>Save Plot</button>
+            <button id="btn-cancel-parcel" class="btn btn-sm" type="button">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Popover Map Legend -->
+      <div id="legend-popover" class="legend-popover glass-panel" hidden role="region" aria-label="Map symbol and flood depth legend">
+        <div class="legend-head">
+          <span>Map Symbols &amp; Flood Depth</span>
+          <button id="btn-close-legend" class="hud-mini-btn" type="button" aria-label="Close Map Key">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="legend-grid">
+          <div class="legend-item"><span class="swatch swatch-shallow"></span> 0.05 – 0.50 m Shallow</div>
+          <div class="legend-item"><span class="swatch swatch-moderate"></span> 0.50 – 1.50 m Moderate</div>
+          <div class="legend-item"><span class="swatch swatch-deep"></span> 1.50 – 3.00 m Deep</div>
+          <div class="legend-item"><span class="swatch swatch-severe"></span> &gt; 3.00 m Severe</div>
+          <div class="legend-item"><span class="swatch swatch-line"></span> Elevation Contours</div>
+          <div class="legend-item"><span class="swatch swatch-water"></span> Lakes &amp; Storm Drains</div>
+          <div class="legend-item"><span class="swatch swatch-dash"></span> 30m / 75m Lake Buffers</div>
+          <div class="legend-item"><span class="swatch swatch-parcel"></span> Active Plot Boundary</div>
+        </div>
+      </div>
+
+      <!-- Bottom Floating Flood Scenario Simulator -->
+      <div id="map-hud-bottom" class="map-hud-bottom">
+        <div class="sim-console glass-panel">
+          <span class="liquid-glass-lens" aria-hidden="true"></span>
+          <div class="sim-header">
+            <div class="sim-title-group">
+              <span class="sim-title">Flood Rise Simulator</span>
+              <span id="sim-scenario-desc" class="sim-desc">25-Year Storm Surplus Overflow</span>
+            </div>
+            <div class="sim-header-right">
+              <div class="sim-depth-chips" aria-hidden="true" title="Flood depth bands: Shallow, Moderate, Deep, Severe">
+                <span class="depth-dot" style="background:#38bdf8;"></span>
+                <span class="depth-dot" style="background:#2563eb;"></span>
+                <span class="depth-dot" style="background:#7c3aed;"></span>
+                <span class="depth-dot" style="background:#be123c;"></span>
+              </div>
+              <div class="mono sim-surge-badge" id="sim-surge-readout">+1.5 m</div>
+            </div>
+          </div>
+
+            <div class="sim-slider-row">
+              <button id="btn-surge-down" class="hud-mini-btn" type="button" title="Decrease flood rise by 0.1 m" aria-label="Decrease flood rise by 0.1 meters">−</button>
+              <span class="mono sim-bound">0.0 m</span>
+              <label for="surge-slider" class="sr-only">Flood water rise above normal lake level in meters</label>
+              <input type="range" id="surge-slider" class="surge-range" min="0" max="5" step="0.1" value="1.5" />
+              <span class="mono sim-bound">+5.0 m</span>
+              <button id="btn-surge-up" class="hud-mini-btn" type="button" title="Increase flood rise by 0.1 m" aria-label="Increase flood rise by 0.1 meters">+</button>
+            </div>
+
+          <div class="preset-row">
+            <div class="preset-buttons" role="group" aria-label="Storm scenario presets">
+              <button class="btn btn-sm preset-btn" type="button" data-surge="0.0" title="Dry Baseline / Normal Full Tank Level (0.0m rise)">Dry</button>
+              <button class="btn btn-sm preset-btn" type="button" data-surge="0.8" title="10-Year Monsoon Runoff (+0.8m)">10-Yr</button>
+              <button class="btn btn-sm preset-btn active" type="button" data-surge="1.5" title="25-Year Storm Surplus (+1.5m)">25-Yr</button>
+              <button class="btn btn-sm preset-btn" type="button" data-surge="2.5" title="50-Year Extreme Flood (+2.5m)">50-Yr</button>
+              <button class="btn btn-sm preset-btn" type="button" data-surge="4.0" title="100-Year Probable Maximum Flood (+4.0m)">100-Yr</button>
+            </div>
+            <div class="sim-live-stats">
+              <span class="sim-stat-item" title="Water depth at plot center">Depth <strong id="sim-site-depth" class="mono">—</strong></span>
+              <span class="sim-stat-item" title="Percentage of plot area inundated">Plot <strong id="sim-parcel-pct" class="mono">—</strong></span>
+              <span class="sim-stat-item" title="Percentage of 500m vicinity inundated">500m <strong id="sim-500m-pct" class="mono">—</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Left Sidebar: Portfolio Discovery & Map Layers -->
+    <aside id="left-sidebar" class="sidebar-left glass-panel" aria-label="Client sites and map layers">
+      <div class="rail-scroll">
+        <div class="sidebar-mobile-head">
+          <span>Sites &amp; Map Layers</span>
+          <button id="btn-close-left-mobile" class="hud-mini-btn" type="button" aria-label="Close Sites panel">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+      <div class="panel-section">
+        <div class="section-header">
+          <h2 class="section-title">Portfolio Status</h2>
+          <div class="section-badges">
+            <span id="telemetry-sync-time" class="sync-inline-time"></span>
+            <span id="telemetry-sync-badge" class="badge badge-safe">Ready</span>
+          </div>
+        </div>
+        <div class="kpi-strip">
+          <div class="kpi-box">
+            <div class="kpi-label">Monitored Sites</div>
+            <div class="kpi-val mono" id="kpi-site-count">6 / 6</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Active Alerts</div>
+            <div class="kpi-val mono" id="kpi-alert-count">—</div>
+          </div>
+          <div class="kpi-box" title="Lowest Height Above Nearest Drainage across the 6 sites">
+            <div class="kpi-label">Tightest Margin</div>
+            <div class="kpi-val mono" id="kpi-min-hand">—</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Max 24h Rain</div>
+            <div class="kpi-val mono" id="kpi-max-rain">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-header">
+          <h2 class="section-title">Client Sites</h2>
+          <span class="section-hint">Select to inspect</span>
+        </div>
+
+        <div class="site-filter-bar">
+          <label for="site-search-input" class="sr-only">Filter sites by name or area</label>
+          <input id="site-search-input" type="search" class="input site-search-input" placeholder="Search site or corridor..." />
+          <div class="filter-chips" role="group" aria-label="Filter sites by status">
+            <button type="button" class="filter-chip active" data-filter="all">All</button>
+            <button type="button" class="filter-chip" data-filter="attention">Needs Attention</button>
+            <button type="button" class="filter-chip" data-filter="clear">Clear</button>
+          </div>
+        </div>
+
+        <div id="site-list" class="site-list" role="list">
+          <div class="skeleton-stack" aria-live="polite">
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section panel-section-last">
+        <div class="section-header">
+          <h2 class="section-title">Base Map &amp; Overlays</h2>
+        </div>
+        <div class="form-row">
+          <label for="basemap-select">Map Background</label>
+          <select id="basemap-select">
+            <option value="satellite" selected>8K Ultra-HD Satellite (Esri Imagery)</option>
+            <option value="clarity">8K Esri Clarity (Sub-Meter Photography)</option>
+            <option value="google">8K Google Satellite Ultra-HD</option>
+            <option value="hybrid">8K Hybrid (Satellite + Road Labels)</option>
+            <option value="topo">Topographic Relief (OpenTopoMap)</option>
+            <option value="dark">Night Ops Dark Map (CartoDB)</option>
+            <option value="light">Clean Light Map (CartoDB)</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label for="contour-interval-select">Elevation Contour Spacing</label>
+          <select id="contour-interval-select">
+            <option value="0.5">0.5 m (Detailed Grading)</option>
+            <option value="1.0" selected>1.0 m (Standard Survey)</option>
+            <option value="2.0">2.0 m (Broad Overview)</option>
+          </select>
+        </div>
+
+        <div class="layer-grid">
+          <label class="layer-toggle"><input type="checkbox" id="lyr-contours" checked /><span>Contours</span></label>
+          <label class="layer-toggle"><input type="checkbox" id="lyr-flood" checked /><span>Flood Zones</span></label>
+          <label class="layer-toggle"><input type="checkbox" id="lyr-water" checked /><span>Lakes &amp; Drains</span></label>
+          <label class="layer-toggle"><input type="checkbox" id="lyr-buffers" checked /><span>Setback Rings</span></label>
+          <label class="layer-toggle"><input type="checkbox" id="lyr-parcel" checked /><span>Plot Boundary</span></label>
+          <label class="layer-toggle"><input type="checkbox" id="lyr-relief" /><span>Terrain Shade</span></label>
+          <label class="layer-toggle layer-toggle-wide"><input type="checkbox" id="lyr-hand" /><span>Flood Risk Heatmap (HAND)</span></label>
+        </div>
+      </div>
+      </div>
+    </aside>
+
+    <!-- Right Site Details & Audit Inspector -->
+    <aside id="right-sidebar" class="sidebar-right glass-panel" aria-label="Selected site engineering and handover details">
+      <div class="rail-scroll">
+        <div class="drawer-header">
+        <div class="drawer-site-heading">
+          <span id="drawer-site-code" class="site-code">SITE-01</span>
+          <strong id="drawer-site-title" class="drawer-title-text">Site Details</strong>
+        </div>
+        <button id="btn-close-right" class="hud-mini-btn" type="button" title="Collapse Site Details panel" aria-label="Close Site Details panel">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Direct, Always-Visible Tabs with sliding indicator -->
+      <nav class="inspector-tabs" role="tablist" aria-label="Site detail sections">
+        <span id="inspector-tab-indicator" class="tab-indicator" aria-hidden="true"></span>
+        <button class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="tab-terrain" data-tab="terrain">Overview</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-live" data-tab="live">Weather</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-parcel" data-tab="parcel">Plot &amp; Logs</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-handover" data-tab="handover">
+          <span>Handover</span>
+          <span id="tab-handover-count" class="tab-count mono"></span>
+        </button>
+      </nav>
+
+      <!-- TAB 1: Overview, Plain-English Verdict & Terrain -->
+      <div id="tab-terrain" class="tab-pane active" role="tabpanel">
+        <div id="site-verdict-box" class="verdict-box verdict-safe">
+          <div class="verdict-head">
+            <h2 id="verdict-headline" class="verdict-title">Analyzing site flood posture...</h2>
+            <span id="compliance-pill" class="badge badge-safe">—</span>
+          </div>
+          <ul id="verdict-bullets" class="verdict-list"></ul>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">
+            <span>Site Elevation &amp; Plinth Targets</span>
+          </h2>
+          <div class="stat-grid">
+            <div class="stat-cell" title="Terrain elevation above sea level from AWS Terrarium z15 and Copernicus GLO-90">
+              <div class="lbl">Ground Elevation</div>
+              <div class="val mono" id="det-elev">—</div>
+              <div class="sub-lbl" id="det-elev-sub">DEM vs Copernicus</div>
+            </div>
+            <div class="stat-cell" title="Vertical height of site above the nearest drainage channel or lake">
+              <div class="lbl">Flood Safety Margin</div>
+              <div class="val mono" id="det-hand">—</div>
+              <div class="sub-lbl">Height above drain (HAND)</div>
+            </div>
+            <div class="stat-cell" title="Recommended minimum structural plinth / finished floor level including +0.6m safety margin">
+              <div class="lbl">Min Floor Level (Plinth)</div>
+              <div class="val mono accent-val" id="det-plinth">—</div>
+              <div class="sub-lbl">Includes +0.6m freeboard</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">Terrain Slope</div>
+              <div class="val mono" id="det-slope">—</div>
+              <div class="sub-lbl">Site gradient</div>
+            </div>
+          </div>
+          <div id="det-locality" class="locality-caption"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">
+            <span>Elevation Cross-Section</span>
+            <span id="cross-target-label" class="card-meta">—</span>
+          </h2>
+          <div class="chart-wrap">
+            <canvas id="chart-cross-section" role="img" aria-label="Elevation cross-section profile from site center to nearest drain or lake"></canvas>
+          </div>
+          <div class="card-footnote">
+            Shows ground slope from your site center to the selected lake or drain. Click any row below to inspect its path.
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">
+            <span>Nearby Lakes &amp; Storm Drains</span>
+            <span id="water-count-label" class="mono card-meta">—</span>
+          </h2>
+          <div class="table-scroll">
+            <table class="table-clean">
+              <thead>
+                <tr>
+                  <th>Water Feature</th>
+                  <th>Center / Plot Edge</th>
+                  <th>Site Height Above</th>
+                </tr>
+              </thead>
+              <tbody id="waterbody-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">
+            <span>Flood Impact by Storm Size</span>
+            <span class="card-meta">Click row to preview</span>
+          </h2>
+          <div class="table-scroll">
+            <table class="table-clean">
+              <thead>
+                <tr>
+                  <th>Storm Scenario</th>
+                  <th>Center Depth</th>
+                  <th>Plot %</th>
+                  <th>500m Area</th>
+                </tr>
+              </thead>
+              <tbody id="scenario-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Live Weather & Alerts -->
+      <div id="tab-live" class="tab-pane" role="tabpanel">
+        <div class="card">
+          <h2 class="card-title">
+            <span>Live Weather &amp; Flood Risk</span>
+            <span id="live-source-pill" class="badge badge-safe">Live</span>
+          </h2>
+          <div id="live-sync-meta" class="sync-meta-line">Checking weather feed timestamp...</div>
+          <div class="stat-grid">
+            <div class="stat-cell">
+              <div class="lbl">Composite Risk Index</div>
+              <div class="val mono" id="live-risk-score">—</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">Current Weather</div>
+              <div class="val val-compact" id="live-cond">—</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">Past 72h / Next 24h Rain</div>
+              <div class="val mono" id="live-rain-pair">—</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">Topsoil Saturation</div>
+              <div class="val mono" id="live-soil">—</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">River Flow (GloFAS)</div>
+              <div class="val mono" id="live-discharge">—</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">Peak Rain Rate</div>
+              <div class="val mono" id="live-peak-hr">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">10-Day Rainfall (Past 3d + 7d Forecast)</h2>
+          <div class="chart-wrap">
+            <canvas id="chart-rainfall" role="img" aria-label="10-day daily rainfall chart combining past 3 days observed and 7-day forecast"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Catchment River Discharge (m³/s)</h2>
+          <div class="chart-wrap chart-wrap-sm">
+            <canvas id="chart-discharge" role="img" aria-label="Catchment river discharge forecast chart in cubic meters per second"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Alert Threshold Rules</h2>
+          <p class="card-helper">Set 24-hour rainfall triggers and minimum safety margin for this site.</p>
+          <form id="threshold-form" novalidate>
+            <div id="threshold-error" class="form-error" role="alert" tabindex="-1" hidden></div>
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label for="cfg-watch">Watch Rain 24h (mm) <span class="req-mark" aria-hidden="true">*</span></label>
+                <input type="number" step="1" min="1" class="input mono" id="cfg-watch" aria-required="true" required />
+                <small id="err-cfg-watch" class="field-error" hidden></small>
+              </div>
+              <div class="form-row">
+                <label for="cfg-warning">Warning Rain 24h (mm) <span class="req-mark" aria-hidden="true">*</span></label>
+                <input type="number" step="1" min="1" class="input mono" id="cfg-warning" aria-required="true" required />
+                <small id="err-cfg-warning" class="field-error" hidden></small>
+              </div>
+              <div class="form-row">
+                <label for="cfg-critical">Critical Rain 24h (mm) <span class="req-mark" aria-hidden="true">*</span></label>
+                <input type="number" step="1" min="1" class="input mono" id="cfg-critical" aria-required="true" required />
+                <small id="err-cfg-critical" class="field-error" hidden></small>
+              </div>
+              <div class="form-row">
+                <label for="cfg-freeboard">Min Freeboard (m) <span class="req-mark" aria-hidden="true">*</span></label>
+                <input type="number" step="0.1" min="0.1" class="input mono" id="cfg-freeboard" aria-required="true" required />
+                <small id="err-cfg-freeboard" class="field-error" hidden></small>
+              </div>
+            </div>
+            <div class="form-actions-row">
+              <button type="submit" id="btn-save-thresholds" class="btn btn-primary btn-sm">Save Alert Rules</button>
+              <button type="button" id="btn-reset-thresholds" class="btn btn-sm">Reset Defaults</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- TAB 3: Real Estate Parcel & Inspection Logs -->
+      <div id="tab-parcel" class="tab-pane" role="tabpanel">
+        <div class="card">
+          <h2 class="card-title">
+            <span>Your Plot Footprint</span>
+            <span id="parcel-type-pill" class="pill-tag">Estimated Box</span>
+          </h2>
+          <p id="parcel-mode-hint" class="card-helper">
+            Showing an estimated survey box. Trace your actual boundary on the map or upload a GeoJSON file for exact setback and plinth figures.
+          </p>
+          <div class="stat-grid">
+            <div class="stat-cell">
+              <div class="lbl">Plot Area</div>
+              <div class="val mono" id="pcl-area">—</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">Ground Range (Min–Max)</div>
+              <div class="val mono" id="pcl-elev-range">—</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">Tightest Margin in Plot</div>
+              <div class="val mono" id="pcl-min-hand">—</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">100-Yr Flood Exposure</div>
+              <div class="val mono" id="pcl-100yr-pct">—</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">Min Plinth Level</div>
+              <div class="val mono accent-val" id="pcl-plinth">—</div>
+            </div>
+            <div class="stat-cell">
+              <div class="lbl">Fill From Lowest Corner</div>
+              <div class="val mono" id="pcl-fill">—</div>
+            </div>
+          </div>
+          <div class="parcel-action-row">
+            <button id="btn-draw-parcel-2" class="btn btn-sm btn-primary" type="button">Trace Plot on Map</button>
+            <label class="btn btn-sm file-upload-btn">
+              <span>Upload GeoJSON</span>
+              <input type="file" id="parcel-file-input" accept=".geojson,.json" />
+            </label>
+            <button id="btn-reset-parcel" class="btn btn-sm" type="button">Reset Default</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Bengaluru Setback Buffer Audit</h2>
+          <div id="buffer-audit-details" class="audit-details-list"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Site Visit &amp; Drainage Logbook</h2>
+          <form id="inspection-form" novalidate>
+            <div id="inspection-error" class="form-error" role="alert" tabindex="-1" hidden></div>
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label for="insp-name">Engineer / Reviewer <span class="req-mark" aria-hidden="true">*</span></label>
+                <input type="text" id="insp-name" class="input" placeholder="e.g. R. Kumar (Civil)" aria-required="true" required />
+                <small id="err-insp-name" class="field-error" hidden></small>
+              </div>
+              <div class="form-row">
+                <label for="insp-status">Site Condition</label>
+                <select id="insp-status">
+                  <option value="Clear">Clear / Dry</option>
+                  <option value="Drainage Action Needed">Drainage Action Needed</option>
+                  <option value="Flood Watch">Flood Watch</option>
+                  <option value="Mitigated">Mitigated</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="insp-level">Observed Water Level (m ASL, optional)</label>
+              <input type="number" step="0.01" id="insp-level" class="input mono" placeholder="e.g. 920.85" />
+              <small id="err-insp-level" class="field-error" hidden></small>
+            </div>
+            <div class="form-row">
+              <label for="insp-notes">Field Notes <span class="req-mark" aria-hidden="true">*</span></label>
+              <textarea id="insp-notes" rows="2" placeholder="Record drain silt clearance, lake bund condition, or site grading notes..." aria-required="true" required></textarea>
+              <small id="err-insp-notes" class="field-error" hidden></small>
+            </div>
+            <button type="submit" id="btn-save-inspection" class="btn btn-primary btn-sm">Add Field Entry</button>
+          </form>
+          <div id="inspection-list" class="inspection-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: Client Handover & Deliverables -->
+      <div id="tab-handover" class="tab-pane" role="tabpanel">
+        <div class="card">
+          <h2 class="card-title">
+            <span>Handover Sign-Off Checklist</span>
+            <span id="checklist-progress-label" class="mono accent-val">—</span>
+          </h2>
+          <div class="progress-track" aria-hidden="true">
+            <div id="checklist-progress-fill" class="progress-fill" style="width:0%;"></div>
+          </div>
+          <div id="checklist-container"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">240 DPI Print-Ready Map Sheet</h2>
+          <p class="card-helper">
+            High-resolution engineering sheet combining elevation contours, lakes &amp; drains, buffer lines, and 100-year flood zones.
+          </p>
+          <a id="highres-map-link" href="/api/maps/site_1.png" target="_blank" rel="noopener" class="map-preview-link">
+            <img id="highres-map-preview" src="/api/maps/site_1.png" alt="High-resolution site contour and flood map sheet" class="map-preview-img" loading="lazy" />
+          </a>
+          <div class="parcel-action-row">
+            <a id="highres-map-download" href="/api/maps/site_1.png?download=1" class="btn btn-sm btn-primary">Download Site PNG</a>
+            <a href="/api/maps/portfolio.png?download=1" class="btn btn-sm">Download Portfolio PNG</a>
+          </div>
+        </div>
+      </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Toast Feedback Pill -->
+  <div id="toast-pill" class="toast-pill" role="status" aria-live="polite"></div>
+
+  <!-- Quick Guide & Plain-English Glossary Modal -->
+  <div id="guide-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="modal-sheet modal-sheet-dark">
+      <div class="modal-toolbar">
+        <h2 id="guide-modal-title" class="modal-heading">TerraFlood GIS — Quick Guide &amp; Glossary</h2>
+        <button id="btn-close-guide" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <div class="guide-body">
+        <section class="guide-section">
+          <h3>4-Step Site Check Workflow</h3>
+          <ol class="guide-steps">
+            <li><strong>Pick a Site:</strong> Select any of the 6 Bengaluru sites on the left or click its pin on the map. Use the filter chips to isolate sites needing attention.</li>
+            <li><strong>Test Storm Scenarios:</strong> Drag the <em>Flood Rise Simulator</em> slider at the bottom (from Dry Baseline up to 100-Yr +4.0m) to see where water pools around the plot.</li>
+            <li><strong>Trace Your Exact Plot:</strong> Click <em>Trace Plot Boundary</em> above the map (or upload a GeoJSON file in <em>Plot &amp; Logs</em>) to recalculate exact area, setback compliance, and plinth elevation.</li>
+            <li><strong>Export &amp; Handover:</strong> Review the 6-point checklist in <em>Handover</em>, then click <em>Handover Report</em> to print or save the full PDF dossier.</li>
+          </ol>
+        </section>
+
+        <section class="guide-section">
+          <h3>Plain-English Glossary</h3>
+          <dl class="glossary-grid">
+            <div class="glossary-item">
+              <dt>Flood Margin (HAND)</dt>
+              <dd>Height Above Nearest Drainage. Measures how many meters your site sits above the closest lake or stormwater channel. Higher is safer; below +1.5 m requires careful plinth design.</dd>
+            </div>
+            <div class="glossary-item">
+              <dt>Min Plinth Level (FFL)</dt>
+              <dd>Recommended Finished Floor Level in meters above sea level (m ASL), adding a +0.60 m safety margin above the 100-year flood line and lowest plot corner.</dd>
+            </div>
+            <div class="glossary-item">
+              <dt>BDA 30m / NGT 75m Buffers</dt>
+              <dd>Bengaluru statutory no-build setback benchmarks from lake boundaries (30 m BDA RMP 2015; 75 m NGT strict bank evaluation) and 25 m from secondary storm drains (rajakaluves).</dd>
+            </div>
+            <div class="glossary-item">
+              <dt>FTL &amp; GloFAS Discharge</dt>
+              <dd>FTL is the lake's normal Full Tank Level. GloFAS tracks regional catchment river flow (m³/s) alongside Open-Meteo rainfall and soil saturation.</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Printable Executive Client Handover Report Modal -->
+  <div id="report-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-toolbar">
+        <div>
+          <h2 id="report-modal-title" class="modal-heading">TerraFlood GIS — Executive Client Handover Dossier</h2>
+          <span class="modal-sub">All 6 Real Estate Sites · Flood Contour &amp; Waterbody Audit</span>
+        </div>
+        <div class="modal-toolbar-actions">
+          <button id="btn-print-report" class="btn btn-primary btn-sm" type="button">Print / Save as PDF</button>
+          <button id="btn-close-report" class="btn btn-sm" type="button">Close</button>
+        </div>
+      </div>
+      <div id="report-body" class="modal-body">
+        Compiling executive handover report...
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

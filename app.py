@@ -71,6 +71,11 @@ def index() -> str:
     return render_template("index.html")
 
 
+@app.get("/api/index")
+def api_index_default():
+    return list_sites()
+
+
 @app.get("/api/ping")
 def ping():
     return jsonify({"status": "ok", "service": "TerraFlood GIS", "serverless": True})
