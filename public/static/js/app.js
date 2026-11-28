@@ -171,12 +171,22 @@ async function apiJson(url, opts = {}) {
       const data = await res.json();
       if (data && data.error) msg = data.error;
     } catch {
-      const txt = await res.text();
-      if (txt) msg = txt;
+      try {
+        const txt = await res.text();
+        if (txt) msg = txt;
+      } catch {}
     }
     throw new Error(msg);
   }
-  return res.json();
+  const text = await res.text();
+  if (!text || text.trim().startsWith("<")) {
+    throw new Error(`Received HTML instead of JSON from ${url}`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    throw new Error(`Invalid JSON from ${url}: ${err.message}`);
+  }
 }
 
 let toastTimer = null;
@@ -371,10 +381,20 @@ function applyBasemap(key) {
 
 async function loadPortfolio(refresh = false) {
   try {
-    const data = await apiJson(`/api/sites${refresh ? "?refresh=1" : ""}`);
-    state.sites = data.sites || [];
-    state.floodScenarios = data.flood_scenarios || [];
-    state.bufferNorms = data.buffer_norms || [];
+    let data = null;
+    try {
+      data = await apiJson(`/api/sites${refresh ? "?refresh=1" : ""}`);
+    } catch (e) {
+      console.warn("API sites fetch failed, trying static cache:", e);
+      try {
+        data = await apiJson("/data/portfolio_cache.json");
+      } catch (e2) {
+        throw e;
+      }
+    }
+    state.sites = Array.isArray(data?.sites) ? data.sites : [];
+    state.floodScenarios = Array.isArray(data?.flood_scenarios) ? data.flood_scenarios : [];
+    state.bufferNorms = Array.isArray(data?.buffer_norms) ? data.buffer_norms : [];
     renderPortfolioKPIs();
     renderSiteCards();
     renderPortfolioMarkers();
@@ -396,37 +416,45 @@ async function loadPortfolio(refresh = false) {
 function renderPortfolioKPIs() {
   const sites = state.sites;
   if (!sites.length) return;
-  document.getElementById("kpi-site-count").textContent = `${sites.length} / 6`;
+  const countEl = document.getElementById("kpi-site-count");
+  if (countEl) countEl.textContent = `${sites.length} / 6`;
 
-  const alerted = sites.filter((s) => ["WATCH", "WARNING", "CRITICAL"].includes(s.telemetry.risk.alert_level)).length;
+  const alerted = sites.filter((s) => ["WATCH", "WARNING", "CRITICAL"].includes(s.telemetry?.risk?.alert_level || "NORMAL")).length;
   const alertEl = document.getElementById("kpi-alert-count");
-  alertEl.textContent = alerted > 0 ? `${alerted} Active` : "All Clear";
-  alertEl.style.color = alerted > 0 ? "#fde68a" : "#86efac";
+  if (alertEl) {
+    alertEl.textContent = alerted > 0 ? `${alerted} Active` : "All Clear";
+    alertEl.style.color = alerted > 0 ? "#fde68a" : "#86efac";
+  }
 
-  const minHand = Math.min(...sites.map((s) => s.site_hand_m));
+  const minHand = Math.min(...sites.map((s) => s.site_hand_m ?? 0));
   const minEl = document.getElementById("kpi-min-hand");
-  minEl.textContent = `${minHand.toFixed(2)} m`;
-  minEl.style.color = minHand < 1.5 ? "#fecdd3" : minHand < 3.0 ? "#fde68a" : "#86efac";
+  if (minEl) {
+    minEl.textContent = `${minHand.toFixed(2)} m`;
+    minEl.style.color = minHand < 1.5 ? "#fecdd3" : minHand < 3.0 ? "#fde68a" : "#86efac";
+  }
 
-  const maxRain = Math.max(...sites.map((s) => s.telemetry.hydro_metrics.next_24h_rain_mm || 0));
-  document.getElementById("kpi-max-rain").textContent = `${maxRain.toFixed(1)} mm`;
+  const maxRain = Math.max(0, ...sites.map((s) => s.telemetry?.hydro_metrics?.next_24h_rain_mm || 0));
+  const rainEl = document.getElementById("kpi-max-rain");
+  if (rainEl) rainEl.textContent = `${maxRain.toFixed(1)} mm`;
 
-  const modes = new Set(sites.map((s) => s.telemetry.source_mode));
+  const modes = new Set(sites.map((s) => s.telemetry?.source_mode || "cached"));
   const syncBadge = document.getElementById("telemetry-sync-badge");
   const syncTimeEl = document.getElementById("telemetry-sync-time");
   const latestTs = sites.map((s) => s.telemetry?.fetched_at_utc).find(Boolean);
   if (syncTimeEl && latestTs) {
     syncTimeEl.textContent = formatSyncTime(latestTs);
   }
-  if (modes.has("live")) {
-    syncBadge.textContent = "Live Feed";
-    syncBadge.className = "badge badge-safe";
-  } else if (modes.has("cached_fallback")) {
-    syncBadge.textContent = "Offline Cache";
-    syncBadge.className = "badge badge-watch";
-  } else {
-    syncBadge.textContent = "Synced Cache";
-    syncBadge.className = "badge badge-safe";
+  if (syncBadge) {
+    if (modes.has("live")) {
+      syncBadge.textContent = "Live Feed";
+      syncBadge.className = "badge badge-safe";
+    } else if (modes.has("cached_fallback")) {
+      syncBadge.textContent = "Offline Cache";
+      syncBadge.className = "badge badge-watch";
+    } else {
+      syncBadge.textContent = "Synced Cache";
+      syncBadge.className = "badge badge-safe";
+    }
   }
 }
 
@@ -473,8 +501,9 @@ function renderSiteCards() {
   const animateEntrance = !hasAnimatedSiteCards;
   filtered.forEach((s, idx) => {
     const nw = s.nearest_waterbody;
-    const nwText = nw ? `${nw.distance_from_center_m}m` : "—";
-    const alert = s.telemetry.risk.alert_level;
+    const nwText = nw ? `${nw.distance_from_center_m ?? "—"}m` : "—";
+    const alert = s.telemetry?.risk?.alert_level || "NORMAL";
+    const score = s.telemetry?.risk?.score ?? 0;
     const takeaway = siteTakeaway(s);
     const isActive = s.id === state.activeSiteId;
 
@@ -485,15 +514,15 @@ function renderSiteCards() {
     card.setAttribute("aria-pressed", String(isActive));
     card.innerHTML = `
       <div class="site-card-top">
-        <span class="site-code">${escapeHtml(s.code)}</span>
-        <span class="badge ${badgeClassForAlert(alert)}">${escapeHtml(alert)} · ${s.telemetry.risk.score}</span>
+        <span class="site-code">${escapeHtml(s.code || "")}</span>
+        <span class="badge ${badgeClassForAlert(alert)}">${escapeHtml(alert)} · ${score}</span>
       </div>
-      <div class="site-title">${escapeHtml(s.short_name)}</div>
-      <div class="site-sub">${escapeHtml(s.corridor)}</div>
+      <div class="site-title">${escapeHtml(s.short_name || s.name || "")}</div>
+      <div class="site-sub">${escapeHtml(s.corridor || "")}</div>
       <div class="site-takeaway ${takeaway.cls}">${escapeHtml(takeaway.text)}</div>
       <div class="site-metrics-row">
-        <div class="mini-metric"><span>Ground</span><strong>${s.site_elev_m}m</strong></div>
-        <div class="mini-metric"><span>Margin</span><strong>+${s.site_hand_m}m</strong></div>
+        <div class="mini-metric"><span>Ground</span><strong>${s.site_elev_m ?? 0}m</strong></div>
+        <div class="mini-metric"><span>Margin</span><strong>+${s.site_hand_m ?? 0}m</strong></div>
         <div class="mini-metric"><span>Water</span><strong>${nwText}</strong></div>
       </div>
     `;
@@ -548,7 +577,7 @@ async function selectSite(siteId, flyTo = true) {
       console.warn("Detail fetch fallback to cache:", e);
       try {
         const fallbackAll = await apiJson("/data/site_details_cache.json");
-        detail = fallbackAll[siteId];
+        detail = fallbackAll ? fallbackAll[siteId] : null;
       } catch {}
     }
 
@@ -556,27 +585,96 @@ async function selectSite(siteId, flyTo = true) {
 
     // Merge detail with siteObj so all core attributes are guaranteed to exist
     detail = { ...siteObj, ...(detail || {}) };
+    detail.id = siteId;
     detail.lat = Number(detail.lat ?? siteObj.lat ?? 0);
     detail.lon = Number(detail.lon ?? siteObj.lon ?? 0);
-    if (!detail.scenario_matrix || !detail.scenario_matrix.length) {
-      detail.scenario_matrix = siteObj.scenario_matrix || (state.floodScenarios || []).map((sc) => ({
-        ...sc,
-        site_depth_m: 0,
-        freeboard_remaining_m: Math.max(0, Number((detail.site_hand_m ?? 2) - sc.surge_m).toFixed(2)),
-        pct_inundated_250m: 0,
-        pct_inundated_500m: 0,
-        parcel_pct_inundated: 0,
-      }));
+    detail.site_elev_m = Number(detail.site_elev_m ?? siteObj.site_elev_m ?? 900);
+    detail.site_hand_m = Number(detail.site_hand_m ?? siteObj.site_hand_m ?? 2.0);
+    detail.site_slope_pct = Number(detail.site_slope_pct ?? siteObj.site_slope_pct ?? 1.5);
+
+    if (!Array.isArray(detail.scenario_matrix) || !detail.scenario_matrix.length) {
+      detail.scenario_matrix = (Array.isArray(siteObj.scenario_matrix) && siteObj.scenario_matrix.length)
+        ? siteObj.scenario_matrix
+        : (state.floodScenarios || []).map((sc) => ({
+            ...sc,
+            site_depth_m: 0,
+            freeboard_remaining_m: Math.max(0, Number((detail.site_hand_m ?? 2) - sc.surge_m).toFixed(2)),
+            pct_inundated_250m: 0,
+            pct_inundated_500m: 0,
+            parcel_pct_inundated: 0,
+          }));
     }
+
     if (!detail.proximity) {
       detail.proximity = {
-        buffer_compliance: siteObj.buffer_compliance || { tier: "safe", lake_rmp_30m_ok: true, lake_ngt_75m_ok: true, nearest_lake_parcel_dist_m: 999 },
-        nearest_major_lake: siteObj.nearest_major_lake,
-        nearest_waterbody: siteObj.nearest_waterbody,
-        nearest_drain: siteObj.nearest_drain,
+        buffer_compliance: siteObj.buffer_compliance || { tier: "safe", lake_rmp_30m_ok: true, lake_ngt_75m_ok: true, nearest_lake_parcel_dist_m: 999, nearest_drain_parcel_dist_m: 999, drain_rmp_25m_ok: true },
+        nearest_major_lake: siteObj.nearest_major_lake || null,
+        nearest_waterbody: siteObj.nearest_waterbody || null,
+        nearest_drain: siteObj.nearest_drain || null,
         counts: siteObj.water_counts || {},
+        top_waterbodies: [],
+        top_drains: [],
+      };
+    } else {
+      if (!detail.proximity.buffer_compliance) {
+        detail.proximity.buffer_compliance = siteObj.buffer_compliance || { tier: "safe", lake_rmp_30m_ok: true, lake_ngt_75m_ok: true, nearest_lake_parcel_dist_m: 999, nearest_drain_parcel_dist_m: 999, drain_rmp_25m_ok: true };
+      }
+      if (!Array.isArray(detail.proximity.top_waterbodies)) {
+        detail.proximity.top_waterbodies = [];
+      }
+      if (!Array.isArray(detail.proximity.top_drains)) {
+        detail.proximity.top_drains = [];
+      }
+    }
+
+    if (!detail.telemetry) {
+      detail.telemetry = siteObj.telemetry || {
+        source_mode: "cached",
+        fetched_at_utc: new Date().toISOString(),
+        current: { weather_label: "Clear", temperature_c: 24, humidity_pct: 60 },
+        hydro_metrics: { past_72h_rain_mm: 0, next_24h_rain_mm: 0, soil_moisture_0_7cm: 0.15, river_discharge_m3s: 1.2, discharge_ratio: 1.0, max_hourly_intensity_mm: 0 },
+        risk: { score: 10, alert_level: "NORMAL", thresholds: { watch_rain_24h_mm: 35, warning_rain_24h_mm: 65, critical_rain_24h_mm: 100, min_safe_freeboard_m: 1.5 } },
+        daily_series: [],
+        discharge_series: [],
+      };
+    } else {
+      if (!detail.telemetry.risk) {
+        detail.telemetry.risk = { score: 10, alert_level: "NORMAL", thresholds: { watch_rain_24h_mm: 35, warning_rain_24h_mm: 65, critical_rain_24h_mm: 100, min_safe_freeboard_m: 1.5 } };
+      }
+      if (!detail.telemetry.current) {
+        detail.telemetry.current = { weather_label: "Clear", temperature_c: 24, humidity_pct: 60 };
+      }
+      if (!detail.telemetry.hydro_metrics) {
+        detail.telemetry.hydro_metrics = { past_72h_rain_mm: 0, next_24h_rain_mm: 0, soil_moisture_0_7cm: 0.15, river_discharge_m3s: 1.2, discharge_ratio: 1.0, max_hourly_intensity_mm: 0 };
+      }
+      if (!Array.isArray(detail.telemetry.daily_series)) {
+        detail.telemetry.daily_series = [];
+      }
+      if (!Array.isArray(detail.telemetry.discharge_series)) {
+        detail.telemetry.discharge_series = [];
+      }
+    }
+
+    if (!detail.parcel) {
+      detail.parcel = { is_custom: false, label: "Estimated Survey Box" };
+    }
+    if (!detail.parcel_stats) {
+      detail.parcel_stats = {
+        area_m2: 1200,
+        area_acres: 0.3,
+        min_elev_m: detail.site_elev_m,
+        max_elev_m: detail.site_elev_m + 1.2,
+        min_hand_m: detail.site_hand_m,
+        pct_inundated_100yr: 0,
+        recommended_min_plinth_m: +(detail.site_elev_m + 0.6).toFixed(2),
+        max_plinth_raise_from_low_corner_m: 0.6,
       };
     }
+
+    if (detail.cross_section && !Array.isArray(detail.cross_section.points)) {
+      detail.cross_section.points = [];
+    }
+
     state.activeDetail = detail;
 
     if (flyTo && map && Number.isFinite(detail.lat) && Number.isFinite(detail.lon)) {
@@ -598,15 +696,16 @@ async function selectSite(siteId, flyTo = true) {
 }
 
 function buildVerdictSummary(d) {
-  const comp = d.proximity.buffer_compliance;
+  const comp = d.proximity?.buffer_compliance || { tier: "safe", lake_rmp_30m_ok: true, lake_ngt_75m_ok: true, nearest_lake_parcel_dist_m: 999 };
   const hand = Number(d.site_hand_m ?? 0);
   const plinth = d.parcel_stats?.recommended_min_plinth_m;
   const fill = d.parcel_stats?.max_plinth_raise_from_low_corner_m ?? 0;
-  const nw = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody;
+  const nw = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody;
 
   const box = document.getElementById("site-verdict-box");
   const headline = document.getElementById("verdict-headline");
   const bullets = document.getElementById("verdict-bullets");
+  if (!box || !headline || !bullets) return;
 
   let tierClass = "verdict-safe";
   let title = "Elevated Ground · Low Flood Risk";
@@ -635,122 +734,153 @@ function buildVerdictSummary(d) {
   }
 
   if (nw) {
-    const dist = comp.nearest_lake_parcel_dist_m;
+    const dist = comp.nearest_lake_parcel_dist_m ?? "—";
     if (!comp.lake_rmp_30m_ok) {
-      items.push(`<strong>Lake Setback:</strong> Plot edge is ${dist} m from ${escapeHtml(nw.name)} (crosses 30 m BDA &amp; 75 m NGT buffer).`);
+      items.push(`<strong>Lake Setback:</strong> Plot edge is ${dist} m from ${escapeHtml(nw.name || "Lake")} (crosses 30 m BDA &amp; 75 m NGT buffer).`);
     } else if (!comp.lake_ngt_75m_ok) {
-      items.push(`<strong>Lake Setback:</strong> ${dist} m from ${escapeHtml(nw.name)} — clears 30 m BDA norm, inside 75 m NGT bank benchmark.`);
+      items.push(`<strong>Lake Setback:</strong> ${dist} m from ${escapeHtml(nw.name || "Lake")} — clears 30 m BDA norm, inside 75 m NGT bank benchmark.`);
     } else {
-      items.push(`<strong>Lake Setback:</strong> ${dist} m from ${escapeHtml(nw.name)} — clear of 30 m and 75 m buffers.`);
+      items.push(`<strong>Lake Setback:</strong> ${dist} m from ${escapeHtml(nw.name || "Lake")} — clear of 30 m and 75 m buffers.`);
     }
   }
 
-  if (plinth !== undefined) {
+  if (plinth !== undefined && plinth !== null) {
     items.push(`<strong>Build Floor Level:</strong> Keep minimum plinth at <strong>${plinth} m ASL</strong> (+${fill} m above lowest plot corner).`);
   }
 
-  bullets.innerHTML = items.map((html) => `<li>${html}</li>`).join("");
+  bullets.innerHTML = (items || []).map((html) => `<li>${html}</li>`).join("");
 }
 
 function renderDetailPanels(d) {
   // Top HUD & Drawer Header
-  document.getElementById("hud-site-name").textContent = d.name || "";
+  const hudSiteName = document.getElementById("hud-site-name");
+  if (hudSiteName) hudSiteName.textContent = d.name || "";
   const latNum = Number(d.lat ?? 0);
   const lonNum = Number(d.lon ?? 0);
-  document.getElementById("hud-site-coords").textContent = `${latNum.toFixed(5)}, ${lonNum.toFixed(5)} · ${d.asset_type || ""}`;
-  document.getElementById("hud-site-elev").textContent = `${d.site_elev_m} m`;
+  const hudCoords = document.getElementById("hud-site-coords");
+  if (hudCoords) hudCoords.textContent = `${latNum.toFixed(5)}, ${lonNum.toFixed(5)} · ${d.asset_type || ""}`;
+  const hudElev = document.getElementById("hud-site-elev");
+  if (hudElev) hudElev.textContent = `${d.site_elev_m ?? 0} m`;
   const handEl = document.getElementById("hud-site-hand");
-  handEl.textContent = `+${d.site_hand_m} m`;
-  handEl.style.color = d.site_hand_m < 1.5 ? "#fecdd3" : d.site_hand_m < 3.0 ? "#fde68a" : "#86efac";
+  const handVal = Number(d.site_hand_m ?? 0);
+  if (handEl) {
+    handEl.textContent = `+${handVal} m`;
+    handEl.style.color = handVal < 1.5 ? "#fecdd3" : handVal < 3.0 ? "#fde68a" : "#86efac";
+  }
 
-  const alert = d.telemetry.risk.alert_level;
+  const alert = d.telemetry?.risk?.alert_level || "NORMAL";
   const hudBadge = document.getElementById("hud-alert-badge");
-  hudBadge.textContent = `${alert} · ${d.telemetry.risk.score}/100`;
-  hudBadge.className = `badge ${badgeClassForAlert(alert)}`;
+  if (hudBadge) {
+    hudBadge.textContent = `${alert} · ${d.telemetry?.risk?.score ?? 0}/100`;
+    hudBadge.className = `badge ${badgeClassForAlert(alert)}`;
+  }
 
-  document.getElementById("drawer-site-code").textContent = d.code;
-  document.getElementById("drawer-site-title").textContent = d.short_name;
+  const drawerCode = document.getElementById("drawer-site-code");
+  if (drawerCode) drawerCode.textContent = d.code || "";
+  const drawerTitle = document.getElementById("drawer-site-title");
+  if (drawerTitle) drawerTitle.textContent = d.short_name || "";
 
   // Export links for active site
   const mapDownloadUrl = `/api/maps/${d.id}.png?download=1`;
   document.getElementById("menu-download-site-map")?.setAttribute("href", mapDownloadUrl);
 
   // Verdict & Terrain Tab
-  const comp = d.proximity.buffer_compliance;
+  const comp = d.proximity?.buffer_compliance || { tier: "safe" };
   const compPill = document.getElementById("compliance-pill");
-  compPill.textContent = plainBufferLabel(comp.tier);
-  compPill.className = `badge ${badgeClassForTier(comp.tier)}`;
+  if (compPill) {
+    compPill.textContent = plainBufferLabel(comp.tier);
+    compPill.className = `badge ${badgeClassForTier(comp.tier)}`;
+  }
   buildVerdictSummary(d);
   updateMapA11ySummary();
 
-  document.getElementById("det-elev").textContent = `${d.site_elev_m} m ASL`;
-  document.getElementById("det-elev-sub").textContent = `Copernicus GLO-90: ${d.copernicus_elev_m ?? "—"} m`;
-  document.getElementById("det-hand").textContent = `+${d.site_hand_m} m`;
-  document.getElementById("det-plinth").textContent = `${d.parcel_stats.recommended_min_plinth_m} m ASL`;
-  document.getElementById("det-slope").textContent = `${d.site_slope_pct}%`;
-  document.getElementById("det-locality").textContent = `Address: ${d.locality_full}`;
+  const ps = d.parcel_stats || {};
+  const detElev = document.getElementById("det-elev");
+  if (detElev) detElev.textContent = `${d.site_elev_m ?? 0} m ASL`;
+  const detElevSub = document.getElementById("det-elev-sub");
+  if (detElevSub) detElevSub.textContent = `Copernicus GLO-90: ${d.copernicus_elev_m ?? "—"} m`;
+  const detHand = document.getElementById("det-hand");
+  if (detHand) detHand.textContent = `+${d.site_hand_m ?? 0} m`;
+  const detPlinth = document.getElementById("det-plinth");
+  if (detPlinth) detPlinth.textContent = `${ps.recommended_min_plinth_m ?? "—"} m ASL`;
+  const detSlope = document.getElementById("det-slope");
+  if (detSlope) detSlope.textContent = `${d.site_slope_pct ?? 0}%`;
+  const detLocality = document.getElementById("det-locality");
+  if (detLocality) detLocality.textContent = `Address: ${d.locality_full || ""}`;
 
   // Waterbody Table
   const counts = d.proximity?.counts || { waterbodies_within_2_5km: 0, waterways_within_2_5km: 0 };
-  document.getElementById("water-count-label").textContent = `${counts.waterbodies_within_2_5km ?? 0} lakes · ${counts.waterways_within_2_5km ?? 0} drains`;
-  const tbody = document.getElementById("waterbody-table-body");
-  tbody.innerHTML = "";
-  const combined = [
-    ...(d.proximity?.top_waterbodies || []).slice(0, 6),
-    ...(d.proximity?.top_drains || []).slice(0, 4),
-  ].sort((a, b) => a.distance_from_center_m - b.distance_from_center_m);
-
-  const defaultTarget = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody || d.proximity?.nearest_drain;
-  if (!state.activeWaterTarget || state.activeWaterTarget.siteId !== d.id) {
-    state.activeWaterTarget = defaultTarget ? { siteId: d.id, osmId: defaultTarget.osm_id, pt: defaultTarget.closest_point } : null;
+  const waterCountLabel = document.getElementById("water-count-label");
+  if (waterCountLabel) {
+    waterCountLabel.textContent = `${counts.waterbodies_within_2_5km ?? 0} lakes · ${counts.waterways_within_2_5km ?? 0} drains`;
   }
+  const tbody = document.getElementById("waterbody-table-body");
+  if (tbody) {
+    tbody.innerHTML = "";
+    const combined = [
+      ...(d.proximity?.top_waterbodies || []).slice(0, 6),
+      ...(d.proximity?.top_drains || []).slice(0, 4),
+    ].sort((a, b) => (a.distance_from_center_m ?? 0) - (b.distance_from_center_m ?? 0));
 
-  for (const w of combined) {
-    const tr = document.createElement("tr");
-    tr.tabIndex = 0;
-    const isSel = state.activeWaterTarget && state.activeWaterTarget.osmId === w.osm_id;
-    if (isSel) tr.classList.add("is-selected");
-    const fbTxt = w.site_freeboard_m === null ? "Outside DEM" : `${w.site_freeboard_m >= 0 ? "+" : ""}${w.site_freeboard_m}m`;
-    const areaTxt = w.area_ha ? ` (${w.area_ha} ha)` : "";
-    tr.innerHTML = `
-      <td>
-        <div class="wb-name">${escapeHtml(w.name)}</div>
-        <div class="wb-sub">${escapeHtml(w.kind)}${escapeHtml(areaTxt)} · ${escapeHtml(w.direction)}</div>
-      </td>
-      <td class="mono">${w.distance_from_center_m}m / ${w.distance_from_parcel_m}m</td>
-      <td class="mono" style="color:${(w.site_freeboard_m ?? 1) < 2.0 ? "#fde68a" : "#86efac"};">${fbTxt}</td>
-    `;
-    const inspectRow = async () => {
-      tbody.querySelectorAll("tr").forEach((r) => r.classList.remove("is-selected"));
-      tr.classList.add("is-selected");
-      state.activeWaterTarget = { siteId: d.id, osmId: w.osm_id, pt: w.closest_point };
-      if (map) map.panTo([w.closest_point.lat, w.closest_point.lon]);
-      try {
-        const cs = await apiJson(
-          `/api/sites/${d.id}/cross-section?target_lat=${w.closest_point.lat}&target_lon=${w.closest_point.lon}&target_name=${encodeURIComponent(w.name)}`
-        );
-        d.cross_section = cs;
-        renderCrossSectionChart(cs, w.closest_point);
-        showToast(`Cross-section updated to ${w.name}.`);
-      } catch (err) {
-        showToast(`Could not load cross-section: ${err.message}`, true);
-      }
-    };
-    tr.addEventListener("click", inspectRow);
-    tr.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        inspectRow();
-      }
-    });
-    tbody.appendChild(tr);
+    const defaultTarget = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody || d.proximity?.nearest_drain;
+    if (!state.activeWaterTarget || state.activeWaterTarget.siteId !== d.id) {
+      state.activeWaterTarget = defaultTarget ? { siteId: d.id, osmId: defaultTarget.osm_id, pt: defaultTarget.closest_point } : null;
+    }
+
+    for (const w of combined) {
+      const tr = document.createElement("tr");
+      tr.tabIndex = 0;
+      const isSel = state.activeWaterTarget && state.activeWaterTarget.osmId === w.osm_id;
+      if (isSel) tr.classList.add("is-selected");
+      const fbTxt = w.site_freeboard_m === null ? "Outside DEM" : `${(w.site_freeboard_m ?? 0) >= 0 ? "+" : ""}${w.site_freeboard_m}m`;
+      const areaTxt = w.area_ha ? ` (${w.area_ha} ha)` : "";
+      tr.innerHTML = `
+        <td>
+          <div class="wb-name">${escapeHtml(w.name || "Waterbody")}</div>
+          <div class="wb-sub">${escapeHtml(w.kind || "Water")}${escapeHtml(areaTxt)} · ${escapeHtml(w.direction || "")}</div>
+        </td>
+        <td class="mono">${w.distance_from_center_m ?? "—"}m / ${w.distance_from_parcel_m ?? "—"}m</td>
+        <td class="mono" style="color:${(w.site_freeboard_m ?? 1) < 2.0 ? "#fde68a" : "#86efac"};">${fbTxt}</td>
+      `;
+      const inspectRow = async () => {
+        tbody.querySelectorAll("tr").forEach((r) => r.classList.remove("is-selected"));
+        tr.classList.add("is-selected");
+        if (w.closest_point) {
+          state.activeWaterTarget = { siteId: d.id, osmId: w.osm_id, pt: w.closest_point };
+          if (map && Number.isFinite(w.closest_point.lat) && Number.isFinite(w.closest_point.lon)) {
+            map.panTo([w.closest_point.lat, w.closest_point.lon]);
+          }
+          try {
+            const cs = await apiJson(
+              `/api/sites/${d.id}/cross-section?target_lat=${w.closest_point.lat}&target_lon=${w.closest_point.lon}&target_name=${encodeURIComponent(w.name || "")}`
+            );
+            d.cross_section = cs;
+            if (cs && Array.isArray(cs.points) && cs.points.length > 0) {
+              renderCrossSectionChart(cs, w.closest_point);
+            }
+            showToast(`Cross-section updated to ${w.name || "Target"}.`);
+          } catch (err) {
+            showToast(`Could not load cross-section: ${err.message}`, true);
+          }
+        }
+      };
+      tr.addEventListener("click", inspectRow);
+      tr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          inspectRow();
+        }
+      });
+      tbody.appendChild(tr);
+    }
   }
 
   // Scenario Matrix Table
   renderScenarioTable(d);
 
   // Cross-section Chart
-  if (d.cross_section) {
+  if (d.cross_section && Array.isArray(d.cross_section.points) && d.cross_section.points.length > 0) {
+    const defaultTarget = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody || d.proximity?.nearest_drain;
     const pt = state.activeWaterTarget?.pt || (defaultTarget ? defaultTarget.closest_point : null);
     renderCrossSectionChart(d.cross_section, pt);
   }
@@ -819,12 +949,16 @@ function updateMapA11ySummary(floodMeta = null) {
 }
 
 function renderCrossSectionChart(cs, targetPt) {
-  document.getElementById("cross-target-label").textContent = `${cs.target_name} (${cs.waterbody_edge_dist_m}m)`;
+  if (!cs || typeof cs !== "object") return;
+  const labelEl = document.getElementById("cross-target-label");
+  if (labelEl) {
+    labelEl.textContent = `${cs.target_name || "Target"} (${cs.waterbody_edge_dist_m ?? 0}m)`;
+  }
   if (crossSectionConnector && map) {
     map.removeLayer(crossSectionConnector);
     crossSectionConnector = null;
   }
-  if (targetPt && state.activeDetail && map) {
+  if (targetPt && state.activeDetail && map && Number.isFinite(state.activeDetail.lat) && Number.isFinite(targetPt.lat)) {
     crossSectionConnector = L.polyline(
       [
         [state.activeDetail.lat, state.activeDetail.lon],
@@ -835,16 +969,20 @@ function renderCrossSectionChart(cs, targetPt) {
   }
 
   if (typeof Chart === "undefined") return;
-  const labels = cs.points.map((p) => `${Math.round(p.distance_m)}m`);
-  const terrainElev = cs.points.map((p) => p.elevation_m);
-  const floodSurface = cs.points.map((p) => +(p.water_datum_m + state.surgeM).toFixed(2));
-  const minElev = Math.min(...terrainElev);
-  const maxElev = Math.max(...terrainElev);
+  const points = Array.isArray(cs?.points) ? cs.points : [];
+  if (!points.length) return;
+
+  const labels = points.map((p) => `${Math.round(p?.distance_m ?? 0)}m`);
+  const terrainElev = points.map((p) => p?.elevation_m ?? 0);
+  const floodSurface = points.map((p) => +((p?.water_datum_m ?? 0) + state.surgeM).toFixed(2));
+  const minElev = terrainElev.length ? Math.min(...terrainElev) : 0;
+  const maxElev = terrainElev.length ? Math.max(...terrainElev) : 100;
 
   const ctx = document.getElementById("chart-cross-section");
+  if (!ctx) return;
   ctx.setAttribute(
     "aria-label",
-    `Elevation cross-section to ${cs.target_name} (${cs.waterbody_edge_dist_m}m away): ground spans ${minElev.toFixed(1)} to ${maxElev.toFixed(1)} m ASL against +${state.surgeM.toFixed(1)} m simulated flood rise.`
+    `Elevation cross-section to ${cs.target_name || "Target"} (${cs.waterbody_edge_dist_m ?? 0}m away): ground spans ${minElev.toFixed(1)} to ${maxElev.toFixed(1)} m ASL against +${state.surgeM.toFixed(1)} m simulated flood rise.`
   );
   if (crossSectionChart) crossSectionChart.destroy();
   crossSectionChart = new Chart(ctx, {
@@ -899,154 +1037,188 @@ function renderCrossSectionChart(cs, targetPt) {
 }
 
 function renderTelemetryTab(tel) {
+  if (!tel) return;
   const srcPill = document.getElementById("live-source-pill");
   const isLive = tel.source_mode === "live";
-  srcPill.textContent = isLive ? "Live Open-Meteo" : tel.source_mode === "cached_fallback" ? "Offline Cache" : "Synced Cache";
-  srcPill.className = `badge ${tel.source_mode === "cached_fallback" ? "badge-watch" : "badge-safe"}`;
+  if (srcPill) {
+    srcPill.textContent = isLive ? "Live Open-Meteo" : tel.source_mode === "cached_fallback" ? "Offline Cache" : "Synced Cache";
+    srcPill.className = `badge ${tel.source_mode === "cached_fallback" ? "badge-watch" : "badge-safe"}`;
+  }
 
   const syncMeta = document.getElementById("live-sync-meta");
-  syncMeta.textContent = `Last weather snapshot: ${formatSyncTime(tel.fetched_at_utc)} · Click Sync Weather above for fresh readings.`;
+  if (syncMeta) {
+    syncMeta.textContent = `Last weather snapshot: ${formatSyncTime(tel.fetched_at_utc)} · Click Sync Weather above for fresh readings.`;
+  }
 
   const scoreEl = document.getElementById("live-risk-score");
-  scoreEl.textContent = `${tel.risk.score} / 100 (${tel.risk.alert_level})`;
-  scoreEl.style.color = tel.risk.score >= 55 ? "#fed7aa" : tel.risk.score >= 32 ? "#fde68a" : "#86efac";
+  const risk = tel.risk || { score: 0, alert_level: "NORMAL", thresholds: {} };
+  if (scoreEl) {
+    scoreEl.textContent = `${risk.score ?? 0} / 100 (${risk.alert_level || "NORMAL"})`;
+    scoreEl.style.color = (risk.score ?? 0) >= 55 ? "#fed7aa" : (risk.score ?? 0) >= 32 ? "#fde68a" : "#86efac";
+  }
 
-  document.getElementById("live-cond").textContent = `${tel.current.weather_label} · ${tel.current.temperature_c ?? "—"}°C · ${tel.current.humidity_pct ?? "—"}% RH`;
-  document.getElementById("live-rain-pair").textContent = `${tel.hydro_metrics.past_72h_rain_mm} / ${tel.hydro_metrics.next_24h_rain_mm} mm`;
-  document.getElementById("live-soil").textContent = `${tel.hydro_metrics.soil_moisture_0_7cm} m³/m³`;
-  document.getElementById("live-discharge").textContent = `${tel.hydro_metrics.river_discharge_m3s} m³/s (${tel.hydro_metrics.discharge_ratio}x)`;
-  document.getElementById("live-peak-hr").textContent = `${tel.hydro_metrics.max_hourly_intensity_mm} mm/hr`;
+  const cur = tel.current || {};
+  const hydro = tel.hydro_metrics || {};
+  const condEl = document.getElementById("live-cond");
+  if (condEl) condEl.textContent = `${cur.weather_label || "Clear"} · ${cur.temperature_c ?? "—"}°C · ${cur.humidity_pct ?? "—"}% RH`;
+  const rainPairEl = document.getElementById("live-rain-pair");
+  if (rainPairEl) rainPairEl.textContent = `${hydro.past_72h_rain_mm ?? 0} / ${hydro.next_24h_rain_mm ?? 0} mm`;
+  const soilEl = document.getElementById("live-soil");
+  if (soilEl) soilEl.textContent = `${hydro.soil_moisture_0_7cm ?? 0} m³/m³`;
+  const disEl = document.getElementById("live-discharge");
+  if (disEl) disEl.textContent = `${hydro.river_discharge_m3s ?? 0} m³/s (${hydro.discharge_ratio ?? 1}x)`;
+  const peakEl = document.getElementById("live-peak-hr");
+  if (peakEl) peakEl.textContent = `${hydro.max_hourly_intensity_mm ?? 0} mm/hr`;
 
-  const cfg = tel.risk.thresholds;
-  document.getElementById("cfg-watch").value = cfg.watch_rain_24h_mm;
-  document.getElementById("cfg-warning").value = cfg.warning_rain_24h_mm;
-  document.getElementById("cfg-critical").value = cfg.critical_rain_24h_mm;
-  document.getElementById("cfg-freeboard").value = cfg.min_safe_freeboard_m;
+  const cfg = risk.thresholds || {};
+  if (document.getElementById("cfg-watch")) document.getElementById("cfg-watch").value = cfg.watch_rain_24h_mm ?? 35;
+  if (document.getElementById("cfg-warning")) document.getElementById("cfg-warning").value = cfg.warning_rain_24h_mm ?? 65;
+  if (document.getElementById("cfg-critical")) document.getElementById("cfg-critical").value = cfg.critical_rain_24h_mm ?? 100;
+  if (document.getElementById("cfg-freeboard")) document.getElementById("cfg-freeboard").value = cfg.min_safe_freeboard_m ?? 1.5;
 
   if (typeof Chart === "undefined") return;
 
   const noMotion = prefersReducedMotion();
-  const maxDailyRain = Math.max(0, ...tel.daily_series.map((d) => d.precip_mm || 0));
+  const dailySeries = Array.isArray(tel.daily_series) ? tel.daily_series : [];
+  const maxDailyRain = Math.max(0, ...dailySeries.map((d) => d?.precip_mm || 0));
   const rCtx = document.getElementById("chart-rainfall");
-  rCtx.setAttribute(
-    "aria-label",
-    `10-day rainfall chart: past 3 days total ${tel.hydro_metrics.past_72h_rain_mm} mm, next 24h ${tel.hydro_metrics.next_24h_rain_mm} mm, daily peak ${maxDailyRain.toFixed(1)} mm.`
-  );
-  if (rainfallChart) rainfallChart.destroy();
-  rainfallChart = new Chart(rCtx, {
-    type: "bar",
-    data: {
-      labels: (tel.daily_series || []).map((d) => (d.date || "").slice(5)),
-      datasets: [
-        {
-          label: "Past 3d Observed (mm)",
-          data: tel.daily_series.map((d, idx) => (idx < 3 ? d.precip_mm : null)),
-          backgroundColor: "rgba(148, 163, 184, 0.45)",
-          borderColor: "#cbd5e1",
-          borderWidth: 1.5,
-          borderRadius: 4,
-          stack: "rain",
-        },
-        {
-          label: "7d Forecast (mm)",
-          data: tel.daily_series.map((d, idx) => (idx >= 3 ? d.precip_mm : null)),
-          backgroundColor: "rgba(56, 189, 248, 0.85)",
-          borderColor: "#38bdf8",
-          borderWidth: 0,
-          borderRadius: 4,
-          stack: "rain",
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: noMotion ? false : { duration: 360 },
-      plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 11 } } } },
-      scales: {
-        x: { stacked: true, ticks: { color: "#b9cfe6", font: { size: 10.5 } }, grid: { display: false } },
-        y: {
-          stacked: true,
-          title: { display: true, text: "mm / day", color: "#8eaac8", font: { size: 10.5 } },
-          ticks: { color: "#b9cfe6", font: { size: 10.5 } },
-          grid: { color: "rgba(255,255,255,0.06)" },
+  if (rCtx && dailySeries.length) {
+    rCtx.setAttribute(
+      "aria-label",
+      `10-day rainfall chart: past 3 days total ${hydro.past_72h_rain_mm ?? 0} mm, next 24h ${hydro.next_24h_rain_mm ?? 0} mm, daily peak ${maxDailyRain.toFixed(1)} mm.`
+    );
+    if (rainfallChart) rainfallChart.destroy();
+    rainfallChart = new Chart(rCtx, {
+      type: "bar",
+      data: {
+        labels: dailySeries.map((d) => (d?.date || "").slice(5)),
+        datasets: [
+          {
+            label: "Past 3d Observed (mm)",
+            data: dailySeries.map((d, idx) => (idx < 3 ? (d?.precip_mm ?? 0) : null)),
+            backgroundColor: "rgba(148, 163, 184, 0.45)",
+            borderColor: "#cbd5e1",
+            borderWidth: 1.5,
+            borderRadius: 4,
+            stack: "rain",
+          },
+          {
+            label: "7d Forecast (mm)",
+            data: dailySeries.map((d, idx) => (idx >= 3 ? (d?.precip_mm ?? 0) : null)),
+            backgroundColor: "rgba(56, 189, 248, 0.85)",
+            borderColor: "#38bdf8",
+            borderWidth: 0,
+            borderRadius: 4,
+            stack: "rain",
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: noMotion ? false : { duration: 360 },
+        plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 11 } } } },
+        scales: {
+          x: { stacked: true, ticks: { color: "#b9cfe6", font: { size: 10.5 } }, grid: { display: false } },
+          y: {
+            stacked: true,
+            title: { display: true, text: "mm / day", color: "#8eaac8", font: { size: 10.5 } },
+            ticks: { color: "#b9cfe6", font: { size: 10.5 } },
+            grid: { color: "rgba(255,255,255,0.06)" },
+          },
         },
       },
-    },
-  });
+    });
+  }
 
-  const maxDis = Math.max(0, ...tel.discharge_series.map((d) => d.discharge_m3s || 0));
+  const dischargeSeries = Array.isArray(tel.discharge_series) ? tel.discharge_series : [];
+  const maxDis = Math.max(0, ...dischargeSeries.map((d) => d?.discharge_m3s || 0));
   const dCtx = document.getElementById("chart-discharge");
-  dCtx.setAttribute(
-    "aria-label",
-    `Catchment river discharge trend: current ${tel.hydro_metrics.river_discharge_m3s} m³/s (${tel.hydro_metrics.discharge_ratio}x normal), peak ${maxDis.toFixed(1)} m³/s.`
-  );
-  if (dischargeChart) dischargeChart.destroy();
-  dischargeChart = new Chart(dCtx, {
-    type: "line",
-    data: {
-      labels: (tel.discharge_series || []).map((d) => (d.date || "").slice(5)),
-      datasets: [
-        {
-          label: "River Discharge (m³/s)",
-          data: tel.discharge_series.map((d) => d.discharge_m3s),
-          borderColor: "#14b8a6",
-          backgroundColor: "rgba(20, 184, 166, 0.16)",
-          fill: true,
-          borderWidth: 2,
-          pointRadius: 2,
-          tension: 0.3,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: noMotion ? false : { duration: 360 },
-      plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 11 } } } },
-      scales: {
-        x: { ticks: { color: "#b9cfe6", maxTicksLimit: 7, font: { size: 10.5 } }, grid: { display: false } },
-        y: {
-          title: { display: true, text: "m³/s", color: "#8eaac8", font: { size: 10.5 } },
-          ticks: { color: "#b9cfe6", font: { size: 10.5 } },
-          grid: { color: "rgba(255,255,255,0.06)" },
+  if (dCtx && dischargeSeries.length) {
+    dCtx.setAttribute(
+      "aria-label",
+      `Catchment river discharge trend: current ${hydro.river_discharge_m3s ?? 0} m³/s (${hydro.discharge_ratio ?? 1}x normal), peak ${maxDis.toFixed(1)} m³/s.`
+    );
+    if (dischargeChart) dischargeChart.destroy();
+    dischargeChart = new Chart(dCtx, {
+      type: "line",
+      data: {
+        labels: dischargeSeries.map((d) => (d?.date || "").slice(5)),
+        datasets: [
+          {
+            label: "River Discharge (m³/s)",
+            data: dischargeSeries.map((d) => d?.discharge_m3s ?? 0),
+            borderColor: "#14b8a6",
+            backgroundColor: "rgba(20, 184, 166, 0.16)",
+            fill: true,
+            borderWidth: 2,
+            pointRadius: 2,
+            tension: 0.3,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: noMotion ? false : { duration: 360 },
+        plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 11 } } } },
+        scales: {
+          x: { ticks: { color: "#b9cfe6", maxTicksLimit: 7, font: { size: 10.5 } }, grid: { display: false } },
+          y: {
+            title: { display: true, text: "m³/s", color: "#8eaac8", font: { size: 10.5 } },
+            ticks: { color: "#b9cfe6", font: { size: 10.5 } },
+            grid: { color: "rgba(255,255,255,0.06)" },
+          },
         },
       },
-    },
-  });
+    });
+  }
 }
 
 function renderParcelTab(d) {
   const ps = d.parcel_stats || {};
-  document.getElementById("parcel-type-pill").textContent = d.parcel.is_custom ? "Custom Plot" : "Estimated Box";
-  document.getElementById("parcel-mode-hint").textContent = d.parcel.is_custom
-    ? `Active boundary: ${d.parcel.label}. Setback and flood figures reflect your exact parcel.`
-    : "Showing an estimated survey box. Trace your actual boundary on the map or upload a GeoJSON file for exact setback and plinth figures.";
+  const pcl = d.parcel || {};
+  const pill = document.getElementById("parcel-type-pill");
+  if (pill) pill.textContent = pcl.is_custom ? "Custom Plot" : "Estimated Box";
+  const hintEl = document.getElementById("parcel-mode-hint");
+  if (hintEl) {
+    hintEl.textContent = pcl.is_custom
+      ? `Active boundary: ${pcl.label || "Custom"}. Setback and flood figures reflect your exact parcel.`
+      : "Showing an estimated survey box. Trace your actual boundary on the map or upload a GeoJSON file for exact setback and plinth figures.";
+  }
 
-  document.getElementById("pcl-area").textContent = `${ps.area_m2 ?? "—"} m² (${ps.area_acres ?? "—"} ac)`;
-  document.getElementById("pcl-elev-range").textContent = `${ps.min_elev_m ?? "—"} – ${ps.max_elev_m ?? "—"} m`;
-  document.getElementById("pcl-min-hand").textContent = `+${ps.min_hand_m ?? "—"} m`;
-  document.getElementById("pcl-100yr-pct").textContent = `${ps.pct_inundated_100yr ?? "—"}%`;
-  document.getElementById("pcl-plinth").textContent = `${ps.recommended_min_plinth_m ?? "—"} m ASL`;
-  document.getElementById("pcl-fill").textContent = `+${ps.max_plinth_raise_from_low_corner_m ?? "—"} m`;
+  const pclArea = document.getElementById("pcl-area");
+  if (pclArea) pclArea.textContent = `${ps.area_m2 ?? "—"} m² (${ps.area_acres ?? "—"} ac)`;
+  const pclElevRange = document.getElementById("pcl-elev-range");
+  if (pclElevRange) pclElevRange.textContent = `${ps.min_elev_m ?? "—"} – ${ps.max_elev_m ?? "—"} m`;
+  const pclMinHand = document.getElementById("pcl-min-hand");
+  if (pclMinHand) pclMinHand.textContent = `+${ps.min_hand_m ?? "—"} m`;
+  const pcl100yr = document.getElementById("pcl-100yr-pct");
+  if (pcl100yr) pcl100yr.textContent = `${ps.pct_inundated_100yr ?? "—"}%`;
+  const pclPlinth = document.getElementById("pcl-plinth");
+  if (pclPlinth) pclPlinth.textContent = `${ps.recommended_min_plinth_m ?? "—"} m ASL`;
+  const pclFill = document.getElementById("pcl-fill");
+  if (pclFill) pclFill.textContent = `+${ps.max_plinth_raise_from_low_corner_m ?? "—"} m`;
 
-  const bc = d.proximity.buffer_compliance;
+  const bc = d.proximity?.buffer_compliance || {};
   const auditEl = document.getElementById("buffer-audit-details");
-  auditEl.innerHTML = `
-    <div class="audit-row">
-      <div>Lake Setback (Plot Edge → Major Lake): <strong class="mono">${bc.nearest_lake_parcel_dist_m} m</strong></div>
-      <div class="audit-badges">
-        <span class="badge ${bc.lake_rmp_30m_ok ? "badge-safe" : "badge-critical"}">BDA 30m: ${bc.lake_rmp_30m_ok ? "Clear (≥30m)" : "Within 30m Buffer"}</span>
-        <span class="badge ${bc.lake_ngt_75m_ok ? "badge-safe" : "badge-watch"}">NGT 75m: ${bc.lake_ngt_75m_ok ? "Clear (≥75m)" : "Within 75m Zone"}</span>
+  if (auditEl) {
+    auditEl.innerHTML = `
+      <div class="audit-row">
+        <div>Lake Setback (Plot Edge → Major Lake): <strong class="mono">${bc.nearest_lake_parcel_dist_m ?? "—"} m</strong></div>
+        <div class="audit-badges">
+          <span class="badge ${bc.lake_rmp_30m_ok ? "badge-safe" : "badge-critical"}">BDA 30m: ${bc.lake_rmp_30m_ok ? "Clear (≥30m)" : "Within 30m Buffer"}</span>
+          <span class="badge ${bc.lake_ngt_75m_ok ? "badge-safe" : "badge-watch"}">NGT 75m: ${bc.lake_ngt_75m_ok ? "Clear (≥75m)" : "Within 75m Zone"}</span>
+        </div>
       </div>
-    </div>
-    <div class="audit-row">
-      <div>Drain / Rajakaluve Setback (Plot Edge → Drain): <strong class="mono">${bc.nearest_drain_parcel_dist_m} m</strong></div>
-      <div class="audit-badges">
-        <span class="badge ${bc.drain_rmp_25m_ok ? "badge-safe" : "badge-critical"}">25m Drain Rule: ${bc.drain_rmp_25m_ok ? "Clear (≥25m)" : "Within 25m Buffer"}</span>
+      <div class="audit-row">
+        <div>Drain / Rajakaluve Setback (Plot Edge → Drain): <strong class="mono">${bc.nearest_drain_parcel_dist_m ?? "—"} m</strong></div>
+        <div class="audit-badges">
+          <span class="badge ${bc.drain_rmp_25m_ok ? "badge-safe" : "badge-critical"}">25m Drain Rule: ${bc.drain_rmp_25m_ok ? "Clear (≥25m)" : "Within 25m Buffer"}</span>
+        </div>
       </div>
-    </div>
-  `;
+    `;
+  }
 
   renderInspectionsList(d.inspections || []);
 }
@@ -1541,22 +1713,40 @@ async function openExecutiveReport(openerEl = null) {
 
   try {
     await loadPortfolio(false);
-    const details = await Promise.all(state.sites.map((s) => apiJson(`/api/sites/${s.id}`)));
+    let details = [];
+    try {
+      details = await Promise.all(state.sites.map(async (s) => {
+        try {
+          return await apiJson(`/api/sites/${s.id}`);
+        } catch {
+          const fallbackAll = await apiJson("/data/site_details_cache.json");
+          return (fallbackAll && fallbackAll[s.id]) ? fallbackAll[s.id] : s;
+        }
+      }));
+    } catch {
+      const fallbackAll = await apiJson("/data/site_details_cache.json");
+      details = state.sites.map((s) => (fallbackAll && fallbackAll[s.id]) ? fallbackAll[s.id] : s);
+    }
 
     const rowsHtml = details
       .map((d) => {
-        const nw = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody;
-        const nd = d.proximity.nearest_drain;
+        const nw = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody;
+        const nd = d.proximity?.nearest_drain;
+        const latNum = Number(d.lat ?? 0);
+        const lonNum = Number(d.lon ?? 0);
+        const recPlinth = d.parcel_stats?.recommended_min_plinth_m ?? "—";
+        const alertLvl = d.telemetry?.risk?.alert_level || "NORMAL";
+        const alertScore = d.telemetry?.risk?.score ?? 0;
         return `
         <tr>
-          <td><strong>${escapeHtml(d.code)}</strong><br/><span style="color:#475569;font-size:11px;">${escapeHtml(d.short_name)}</span></td>
-          <td style="font-family:monospace;font-size:11px;">${d.lat.toFixed(6)}, ${d.lon.toFixed(6)}</td>
-          <td><strong>${d.site_elev_m} m</strong><br/><span style="font-size:11px;color:#475569;">Cop: ${d.copernicus_elev_m ?? "—"} m</span></td>
-          <td><strong>+${d.site_hand_m} m</strong></td>
-          <td>${nw ? `${escapeHtml(nw.name)} (${nw.distance_from_center_m} m, ${escapeHtml(nw.direction)})` : "—"}</td>
-          <td>${nd ? `${escapeHtml(nd.name)} (${nd.distance_from_center_m} m)` : "—"}</td>
-          <td><strong>${d.parcel_stats.recommended_min_plinth_m} m ASL</strong></td>
-          <td><strong>${escapeHtml(d.telemetry.risk.alert_level)}</strong> (${d.telemetry.risk.score}/100)</td>
+          <td><strong>${escapeHtml(d.code || "")}</strong><br/><span style="color:#475569;font-size:11px;">${escapeHtml(d.short_name || "")}</span></td>
+          <td style="font-family:monospace;font-size:11px;">${latNum.toFixed(6)}, ${lonNum.toFixed(6)}</td>
+          <td><strong>${d.site_elev_m ?? 0} m</strong><br/><span style="font-size:11px;color:#475569;">Cop: ${d.copernicus_elev_m ?? "—"} m</span></td>
+          <td><strong>+${d.site_hand_m ?? 0} m</strong></td>
+          <td>${nw ? `${escapeHtml(nw.name || "Lake")} (${nw.distance_from_center_m ?? 0} m, ${escapeHtml(nw.direction || "")})` : "—"}</td>
+          <td>${nd ? `${escapeHtml(nd.name || "Drain")} (${nd.distance_from_center_m ?? 0} m)` : "—"}</td>
+          <td><strong>${recPlinth} m ASL</strong></td>
+          <td><strong>${escapeHtml(alertLvl)}</strong> (${alertScore}/100)</td>
         </tr>
       `;
       })
@@ -1564,19 +1754,23 @@ async function openExecutiveReport(openerEl = null) {
 
     const siteSheetsHtml = details
       .map((d) => {
-        const nw = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody;
+        const nw = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody;
         const sc100 = (d.scenario_matrix || []).find((x) => x.id === "100yr") || {};
         const sc25 = (d.scenario_matrix || []).find((x) => x.id === "25yr") || {};
+        const latNum = Number(d.lat ?? 0);
+        const lonNum = Number(d.lon ?? 0);
+        const alertLvl = d.telemetry?.risk?.alert_level || "NORMAL";
+        const alertScore = d.telemetry?.risk?.score ?? 0;
         return `
         <div class="report-site-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <h3 style="margin:0;color:#0f172a;">${escapeHtml(d.name)}</h3>
+            <h3 style="margin:0;color:#0f172a;">${escapeHtml(d.name || "")}</h3>
             <span style="padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:#e0f2fe;color:#0369a1;">
-              ${escapeHtml(d.telemetry.risk.alert_level)} · Risk ${d.telemetry.risk.score}/100
+              ${escapeHtml(alertLvl)} · Risk ${alertScore}/100
             </span>
           </div>
           <p style="margin:4px 0 10px;color:#475569;font-size:12px;">
-            Coordinates: <strong>${d.lat.toFixed(6)}, ${d.lon.toFixed(6)}</strong> | ${escapeHtml(d.locality_full)}
+            Coordinates: <strong>${latNum.toFixed(6)}, ${lonNum.toFixed(6)}</strong> | ${escapeHtml(d.locality_full || "")}
           </p>
           <table class="report-table" style="margin:6px 0;">
             <tr>
