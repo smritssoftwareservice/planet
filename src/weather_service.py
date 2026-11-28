@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -18,10 +20,13 @@ from src.sites_config import CLIENT_SITES
 ROOT_DIR = Path(__file__).resolve().parent.parent
 ORIG_WEATHER_DIR = ROOT_DIR / "data" / "weather"
 
-if os.environ.get("VERCEL"):
-    import shutil
+is_serverless = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+if is_serverless:
     WEATHER_DIR = Path("/tmp") / "weather"
-    WEATHER_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        WEATHER_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
     if ORIG_WEATHER_DIR.exists():
         for _f in ORIG_WEATHER_DIR.glob("*.json"):
             _target = WEATHER_DIR / _f.name
@@ -32,7 +37,14 @@ if os.environ.get("VERCEL"):
                     pass
 else:
     WEATHER_DIR = ORIG_WEATHER_DIR
-    WEATHER_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        WEATHER_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        WEATHER_DIR = Path("/tmp") / "weather"
+        try:
+            WEATHER_DIR.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
 CACHE_TTL_SEC = 1800  # 30-minute live cache
 _BG_REFRESH_LOCK = threading.Lock()
 _BG_REFRESHING: set[str] = set()
@@ -84,7 +96,10 @@ def _fetch_live_open_meteo(lat: float, lon: float, site_id: str) -> dict[str, An
         "forecast": fc,
         "flood": fl,
     }
-    (WEATHER_DIR / f"{site_id}_weather.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    try:
+        (WEATHER_DIR / f"{site_id}_weather.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    except Exception:
+        pass
     return payload
 
 

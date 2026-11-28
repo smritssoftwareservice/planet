@@ -7,12 +7,18 @@ from __future__ import annotations
 import io
 import json
 import math
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+# Ensure matplotlib uses a writable temp cache directory on serverless runtimes
+os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
+
 import contourpy
 import numpy as np
+import matplotlib
+matplotlib.use("Agg")
 from matplotlib import cm
 from matplotlib.colors import LightSource
 from matplotlib.path import Path as MplPath
@@ -25,8 +31,22 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
 DEM_DIR = DATA_DIR / "dem"
 HYDRO_DIR = DATA_DIR / "hydrology"
-RASTER_CACHE_DIR = DATA_DIR / "rasters"
-RASTER_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+ORIG_RASTER_CACHE_DIR = DATA_DIR / "rasters"
+is_serverless = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+if is_serverless:
+    RASTER_CACHE_DIR = Path("/tmp") / "rasters"
+else:
+    RASTER_CACHE_DIR = ORIG_RASTER_CACHE_DIR
+
+try:
+    RASTER_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+except Exception:
+    RASTER_CACHE_DIR = Path("/tmp") / "rasters"
+    try:
+        RASTER_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
 
 SITE_MAP = {s["id"]: s for s in CLIENT_SITES}
 
@@ -791,13 +811,23 @@ def compute_cross_section(
 
 def render_overlay_png(site_id: str, mode: str = "relief") -> tuple[bytes, list[list[float]]]:
     """Generate and cache a crisp geo-referenced RGBA PNG overlay ('relief' or 'hand') for Leaflet ImageOverlay."""
+    orig_file = ORIG_RASTER_CACHE_DIR / f"{site_id}_{mode}.png"
     cache_file = RASTER_CACHE_DIR / f"{site_id}_{mode}.png"
     t = load_site_terrain(site_id)
     lats, lons = t["lats"], t["lons"]
     bounds = [[float(lats[0]), float(lons[0])], [float(lats[-1]), float(lons[-1])]]
 
+    if orig_file.exists():
+        try:
+            return orig_file.read_bytes(), bounds
+        except Exception:
+            pass
+
     if cache_file.exists():
-        return cache_file.read_bytes(), bounds
+        try:
+            return cache_file.read_bytes(), bounds
+        except Exception:
+            pass
 
     elev = t["elev_smooth"]
     # Flip vertically because image row 0 corresponds to North (max lat)
@@ -830,5 +860,8 @@ def render_overlay_png(site_id: str, mode: str = "relief") -> tuple[bytes, list[
     buf = io.BytesIO()
     Image.fromarray(rgba, mode="RGBA").save(buf, format="PNG", optimize=True)
     png_bytes = buf.getvalue()
-    cache_file.write_bytes(png_bytes)
+    try:
+        cache_file.write_bytes(png_bytes)
+    except Exception:
+        pass
     return png_bytes, bounds

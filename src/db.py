@@ -15,7 +15,8 @@ from src.sites_config import CLIENT_SITES
 ROOT_DIR = Path(__file__).resolve().parent.parent
 ORIG_DB_PATH = ROOT_DIR / "data" / "terraflood.db"
 
-if os.environ.get("VERCEL"):
+is_serverless = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+if is_serverless:
     DB_PATH = Path("/tmp") / "terraflood.db"
     if not DB_PATH.exists() and ORIG_DB_PATH.exists():
         try:
@@ -36,7 +37,15 @@ DEFAULT_HANDOVER_ITEMS = [
 
 
 def _connect() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    global DB_PATH
+    try:
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        DB_PATH = Path("/tmp") / "terraflood.db"
+        try:
+            DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
     conn = sqlite3.connect(str(DB_PATH))
     conn.row_factory = sqlite3.Row
     return conn

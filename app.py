@@ -41,11 +41,17 @@ DATA_DIR = ROOT_DIR / "data"
 MAPS_DIR = ROOT_DIR / "handover_package" / "maps"
 MANIFEST_PATH = DATA_DIR / "sites_manifest.json"
 
-app = Flask(__name__, template_folder="templates", static_folder="static")
+app = Flask(
+    __name__,
+    template_folder=str(ROOT_DIR / "templates"),
+    static_folder=str(ROOT_DIR / "static"),
+)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
-init_db()
-for _s in CLIENT_SITES:
-    load_site_terrain(_s["id"])
+
+try:
+    init_db()
+except Exception as e:
+    print(f"Warning: init_db deferred: {e}")
 
 
 def _load_manifest() -> dict[str, Any]:
