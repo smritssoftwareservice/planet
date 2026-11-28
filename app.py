@@ -45,6 +45,7 @@ app = Flask(
     __name__,
     template_folder=str(ROOT_DIR / "templates"),
     static_folder=str(ROOT_DIR / "static"),
+    static_url_path="/static",
 )
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 

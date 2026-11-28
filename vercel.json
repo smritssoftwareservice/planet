@@ -1,7 +1,12 @@
 {
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "data/**,templates/**,static/**,handover_package/**"
+    }
+  },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!static/).*)",
       "destination": "/api/index"
     }
   ]

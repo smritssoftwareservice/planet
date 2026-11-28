@@ -1,0 +1,2088 @@
+/* TerraFlood GIS — User-Friendly Interactive Client Controller */
+
+const state = {
+  sites: [],
+  activeSiteId: "site_1",
+  activeDetail: null,
+  activeWaterTarget: null,
+  portfolioMode: false,
+  siteFilter: "all",
+  siteQuery: "",
+  surgeM: 1.5,
+  contourInterval: 1.0,
+  basemap: "satellite",
+  layers: {
+    contours: true,
+    flood: true,
+    water: true,
+    buffers: true,
+    parcel: true,
+    relief: false,
+    hand: false,
+  },
+  drawing: false,
+  drawPoints: [],
+  drawTempGroup: null,
+};
+
+let map;
+let basemapLayer;
+let hybridLabelsLayer;
+let portfolioGroup;
+let contourGroup;
+let floodGroup;
+let waterGroup;
+let bufferGroup;
+let parcelGroup;
+let overlayRasterLayer;
+let crossSectionConnector;
+
+let crossSectionChart = null;
+let rainfallChart = null;
+let dischargeChart = null;
+let floodDebounceTimer = null;
+let siteRequestCounter = 0;
+
+const BASEMAPS = {
+  satellite: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attr: "Tiles &copy; Esri World Imagery (8K Ultra HD)",
+    maxZoom: 22,
+    maxNativeZoom: 20,
+    detectRetina: true,
+  },
+  clarity: {
+    url: "https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attr: "Tiles &copy; Esri Clarity Sub-Meter Photography (8K)",
+    maxZoom: 22,
+    maxNativeZoom: 20,
+    detectRetina: true,
+  },
+  google: {
+    url: "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+    attr: "&copy; Google Satellite (8K Ultra HD)",
+    maxZoom: 22,
+    maxNativeZoom: 20,
+    detectRetina: true,
+  },
+  hybrid: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    labels: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+    attr: "Tiles &copy; Esri World Imagery & Reference (8K Hybrid)",
+    maxZoom: 22,
+    maxNativeZoom: 20,
+    detectRetina: true,
+  },
+  topo: {
+    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+    attr: "Map &copy; OpenTopoMap (CC-BY-SA)",
+    maxZoom: 19,
+    maxNativeZoom: 17,
+    detectRetina: true,
+  },
+  light: {
+    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    attr: "&copy; OpenStreetMap &copy; CARTO",
+    maxZoom: 20,
+    maxNativeZoom: 19,
+    detectRetina: true,
+  },
+  dark: {
+    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    attr: "&copy; OpenStreetMap &copy; CARTO",
+    maxZoom: 20,
+    maxNativeZoom: 19,
+    detectRetina: true,
+  },
+};
+
+function escapeHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function badgeClassForAlert(level) {
+  const l = String(level || "").toUpperCase();
+  if (l === "CRITICAL") return "badge-critical";
+  if (l === "WARNING") return "badge-warning-high";
+  if (l === "WATCH") return "badge-watch";
+  return "badge-normal";
+}
+
+function colorForAlertDot(level) {
+  const l = String(level || "").toUpperCase();
+  if (l === "CRITICAL") return "#fb7185";
+  if (l === "WARNING") return "#f97316";
+  if (l === "WATCH") return "#f59e0b";
+  return "#10b981";
+}
+
+function badgeClassForTier(tier) {
+  if (tier === "critical") return "badge-critical";
+  if (tier === "warning") return "badge-watch";
+  return "badge-safe";
+}
+
+function plainBufferLabel(tier) {
+  if (tier === "critical") return "Within 30m Buffer";
+  if (tier === "warning") return "Buffer Caution";
+  return "Setbacks Clear";
+}
+
+function siteTakeaway(site) {
+  const tier = site.buffer_compliance?.tier;
+  const hand = Number(site.site_hand_m ?? 0);
+  if (tier === "critical" && hand < 1.5) {
+    return { text: `Near water + low ${hand.toFixed(1)}m margin`, cls: "is-critical" };
+  }
+  if (tier === "critical") {
+    return { text: "Crosses 30m lake/drain setback", cls: "is-critical" };
+  }
+  if (tier === "warning") {
+    return { text: "Within 75m NGT caution zone", cls: "is-caution" };
+  }
+  if (hand < 2.0) {
+    return { text: `Moderate +${hand.toFixed(1)}m flood margin`, cls: "is-caution" };
+  }
+  return { text: `High ground (+${hand.toFixed(1)}m above drain)`, cls: "is-safe" };
+}
+
+function formatSyncTime(isoStr) {
+  if (!isoStr) return "Time unavailable";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+async function apiJson(url, opts = {}) {
+  const res = await fetch(url, opts);
+  if (!res.ok) {
+    let msg = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data && data.error) msg = data.error;
+    } catch {
+      const txt = await res.text();
+      if (txt) msg = txt;
+    }
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+let toastTimer = null;
+function showToast(msg, isError = false) {
+  const pill = document.getElementById("toast-pill");
+  if (!pill) return;
+  pill.textContent = msg;
+  pill.classList.toggle("is-error", isError);
+  pill.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => pill.classList.remove("show"), isError ? 3800 : 2800);
+}
+
+function animateNumber(el, target, suffix = "", decimals = 1, duration = 220) {
+  if (!el) return;
+  const startVal = parseFloat(el.dataset.numVal ?? target) || 0;
+  const diff = target - startVal;
+  if (Math.abs(diff) < 0.001 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.dataset.numVal = target;
+    el.textContent = `${target.toFixed(decimals)}${suffix}`;
+    return;
+  }
+  const t0 = performance.now();
+  function step(now) {
+    const p = Math.min(1, (now - t0) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    const cur = startVal + diff * eased;
+    el.textContent = `${cur.toFixed(decimals)}${suffix}`;
+    if (p < 1) requestAnimationFrame(step);
+    else el.dataset.numVal = target;
+  }
+  requestAnimationFrame(step);
+}
+
+function syncBackdropState() {
+  const ws = document.getElementById("workspace");
+  const leftOpen = !ws.classList.contains("left-collapsed");
+  const rightOpen = ws.classList.contains("right-open");
+  ws.classList.toggle("has-drawer-open", window.innerWidth <= 780 && (leftOpen || rightOpen));
+}
+
+function setLeftSidebarOpen(open) {
+  const ws = document.getElementById("workspace");
+  const leftSidebarEl = document.getElementById("left-sidebar");
+  const btn = document.getElementById("btn-toggle-left");
+  if (open && window.innerWidth <= 780) {
+    setRightSidebarOpen(false);
+  }
+  ws.classList.toggle("left-collapsed", !open);
+  if (leftSidebarEl) {
+    leftSidebarEl.inert = !open;
+    leftSidebarEl.setAttribute("aria-hidden", String(!open));
+  }
+  if (btn) {
+    btn.classList.toggle("is-open", open);
+    btn.setAttribute("aria-expanded", String(open));
+  }
+  syncBackdropState();
+}
+
+function setRightSidebarOpen(open) {
+  const ws = document.getElementById("workspace");
+  const rightSidebarEl = document.getElementById("right-sidebar");
+  const btnToggleRight = document.getElementById("btn-toggle-right");
+  if (open && window.innerWidth <= 780) {
+    setLeftSidebarOpen(false);
+  }
+  rightSidebarEl.classList.toggle("open", open);
+  rightSidebarEl.inert = !open;
+  rightSidebarEl.setAttribute("aria-hidden", String(!open));
+  ws.classList.toggle("right-open", open);
+  if (btnToggleRight) {
+    btnToggleRight.classList.toggle("active", open);
+    btnToggleRight.setAttribute("aria-expanded", String(open));
+  }
+  if (open) {
+    const activeTab = document.querySelector(".tab-btn.active");
+    requestAnimationFrame(() => updateTabIndicator(activeTab));
+  }
+  syncBackdropState();
+}
+
+function switchInspectorTab(tabKey) {
+  let activeBtn = null;
+  document.querySelectorAll(".tab-btn").forEach((b) => {
+    const active = b.dataset.tab === tabKey;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", String(active));
+    if (active) activeBtn = b;
+  });
+  document.querySelectorAll(".tab-pane").forEach((p) => {
+    p.classList.toggle("active", p.id === `tab-${tabKey}`);
+  });
+  updateTabIndicator(activeBtn);
+}
+
+function updateTabIndicator(btn) {
+  const ind = document.getElementById("inspector-tab-indicator");
+  const nav = ind?.parentElement;
+  if (!ind || !nav || !btn) return;
+  const w = btn.offsetWidth;
+  const x = btn.offsetLeft - 10;
+  if (w > 0) {
+    ind.style.width = `${w}px`;
+    ind.style.transform = `translate3d(${x}px, 0, 0)`;
+  }
+}
+
+function flyToWithRailOffset(lat, lon, zoom = 16) {
+  const ws = document.getElementById("workspace");
+  if (!ws || window.innerWidth <= 780) {
+    map.flyTo([lat, lon], zoom, { duration: 0.7 });
+    return;
+  }
+  const leftOpen = !ws.classList.contains("left-collapsed");
+  const rightOpen = ws.classList.contains("right-open") && window.innerWidth > 1180;
+  const leftOffset = leftOpen ? (window.innerWidth <= 1180 ? 290 : 322) : 0;
+  const rightOffset = rightOpen ? 416 : 0;
+  const shiftX = (leftOffset - rightOffset) / 2;
+
+  if (Math.abs(shiftX) < 10) {
+    map.flyTo([lat, lon], zoom, { duration: 0.7 });
+    return;
+  }
+  const pt = map.project([lat, lon], zoom);
+  pt.x -= shiftX;
+  const shifted = map.unproject(pt, zoom);
+  map.flyTo(shifted, zoom, { duration: 0.7 });
+}
+
+function initMap() {
+  if (typeof L === "undefined") {
+    showToast("Map library failed to load. Check internet connection and reload.", true);
+    return;
+  }
+  map = L.map("map", {
+    center: [13.14, 77.64],
+    zoom: 12,
+    zoomControl: false,
+    preferCanvas: false, // SVG vector rendering: infinite sub-pixel crispness on 4K/8K displays
+    wheelPxPerZoomLevel: 120,
+  });
+  L.control.zoom({ position: "topright" }).addTo(map);
+
+  portfolioGroup = L.layerGroup().addTo(map);
+  waterGroup = L.layerGroup().addTo(map);
+  floodGroup = L.layerGroup().addTo(map);
+  contourGroup = L.layerGroup().addTo(map);
+  bufferGroup = L.layerGroup().addTo(map);
+  parcelGroup = L.layerGroup().addTo(map);
+  state.drawTempGroup = L.layerGroup().addTo(map);
+
+  applyBasemap("satellite");
+
+  map.on("click", (e) => {
+    if (!state.drawing) return;
+    state.drawPoints.push([e.latlng.lat, e.latlng.lng]);
+    renderDrawingPreview();
+  });
+}
+
+function applyBasemap(key) {
+  if (!map) return;
+  state.basemap = key;
+  const cfg = BASEMAPS[key] || BASEMAPS.satellite;
+  if (basemapLayer) map.removeLayer(basemapLayer);
+  if (hybridLabelsLayer) {
+    map.removeLayer(hybridLabelsLayer);
+    hybridLabelsLayer = null;
+  }
+  basemapLayer = L.tileLayer(cfg.url, {
+    attribution: cfg.attr,
+    maxZoom: cfg.maxZoom || 22,
+    maxNativeZoom: cfg.maxNativeZoom || 20,
+    detectRetina: true,
+    crossOrigin: true,
+    keepBuffer: 8,
+    updateWhenZooming: false,
+  }).addTo(map);
+  basemapLayer.bringToBack();
+
+  if (cfg.labels) {
+    hybridLabelsLayer = L.tileLayer(cfg.labels, {
+      maxZoom: cfg.maxZoom || 22,
+      maxNativeZoom: 19,
+      detectRetina: true,
+      crossOrigin: true,
+      opacity: 0.92,
+    }).addTo(map);
+  }
+}
+
+async function loadPortfolio(refresh = false) {
+  try {
+    const data = await apiJson(`/api/sites${refresh ? "?refresh=1" : ""}`);
+    state.sites = data.sites || [];
+    renderPortfolioKPIs();
+    renderSiteCards();
+    renderPortfolioMarkers();
+  } catch (err) {
+    const container = document.getElementById("site-list");
+    if (container) {
+      container.innerHTML = `
+        <div class="empty-state-box">
+          <p style="margin:0 0 8px;">Unable to load site portfolio: ${escapeHtml(err.message)}</p>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-retry-portfolio">Retry Loading</button>
+        </div>
+      `;
+      document.getElementById("btn-retry-portfolio")?.addEventListener("click", () => loadPortfolio(false));
+    }
+    showToast(`Portfolio load failed: ${err.message}`, true);
+  }
+}
+
+function renderPortfolioKPIs() {
+  const sites = state.sites;
+  if (!sites.length) return;
+  document.getElementById("kpi-site-count").textContent = `${sites.length} / 6`;
+
+  const alerted = sites.filter((s) => ["WATCH", "WARNING", "CRITICAL"].includes(s.telemetry.risk.alert_level)).length;
+  const alertEl = document.getElementById("kpi-alert-count");
+  alertEl.textContent = alerted > 0 ? `${alerted} Active` : "All Clear";
+  alertEl.style.color = alerted > 0 ? "#fde68a" : "#86efac";
+
+  const minHand = Math.min(...sites.map((s) => s.site_hand_m));
+  const minEl = document.getElementById("kpi-min-hand");
+  minEl.textContent = `${minHand.toFixed(2)} m`;
+  minEl.style.color = minHand < 1.5 ? "#fecdd3" : minHand < 3.0 ? "#fde68a" : "#86efac";
+
+  const maxRain = Math.max(...sites.map((s) => s.telemetry.hydro_metrics.next_24h_rain_mm || 0));
+  document.getElementById("kpi-max-rain").textContent = `${maxRain.toFixed(1)} mm`;
+
+  const modes = new Set(sites.map((s) => s.telemetry.source_mode));
+  const syncBadge = document.getElementById("telemetry-sync-badge");
+  const syncTimeEl = document.getElementById("telemetry-sync-time");
+  const latestTs = sites.map((s) => s.telemetry?.fetched_at_utc).find(Boolean);
+  if (syncTimeEl && latestTs) {
+    syncTimeEl.textContent = formatSyncTime(latestTs);
+  }
+  if (modes.has("live")) {
+    syncBadge.textContent = "Live Feed";
+    syncBadge.className = "badge badge-safe";
+  } else if (modes.has("cached_fallback")) {
+    syncBadge.textContent = "Offline Cache";
+    syncBadge.className = "badge badge-watch";
+  } else {
+    syncBadge.textContent = "Synced Cache";
+    syncBadge.className = "badge badge-safe";
+  }
+}
+
+function getFilteredSites() {
+  const q = state.siteQuery.trim().toLowerCase();
+  return state.sites.filter((s) => {
+    const alert = String(s.telemetry?.risk?.alert_level || "NORMAL").toUpperCase();
+    const tier = s.buffer_compliance?.tier || "safe";
+    const needsAttention = alert !== "NORMAL" || tier !== "safe";
+    if (state.siteFilter === "attention" && !needsAttention) return false;
+    if (state.siteFilter === "clear" && needsAttention) return false;
+    if (!q) return true;
+    const hay = `${s.code} ${s.name} ${s.short_name} ${s.corridor} ${s.asset_type}`.toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+let hasAnimatedSiteCards = false;
+
+function renderSiteCards() {
+  const container = document.getElementById("site-list");
+  const filtered = getFilteredSites();
+  container.innerHTML = "";
+
+  if (!filtered.length) {
+    container.innerHTML = `
+      <div class="empty-state-box">
+        No sites match your filter.
+        <div style="margin-top:8px;">
+          <button type="button" class="btn btn-sm" id="btn-clear-site-filters">Show All 6 Sites</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("btn-clear-site-filters")?.addEventListener("click", () => {
+      state.siteFilter = "all";
+      state.siteQuery = "";
+      document.getElementById("site-search-input").value = "";
+      document.querySelectorAll(".filter-chip").forEach((c) => c.classList.toggle("active", c.dataset.filter === "all"));
+      renderSiteCards();
+    });
+    return;
+  }
+
+  const animateEntrance = !hasAnimatedSiteCards;
+  filtered.forEach((s, idx) => {
+    const nw = s.nearest_waterbody;
+    const nwText = nw ? `${nw.distance_from_center_m}m` : "—";
+    const alert = s.telemetry.risk.alert_level;
+    const takeaway = siteTakeaway(s);
+    const isActive = s.id === state.activeSiteId;
+
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `site-card ${isActive ? "active" : ""} ${animateEntrance ? "is-entering" : ""}`.trim();
+    if (animateEntrance) card.style.setProperty("--i", idx);
+    card.setAttribute("aria-pressed", String(isActive));
+    card.innerHTML = `
+      <div class="site-card-top">
+        <span class="site-code">${escapeHtml(s.code)}</span>
+        <span class="badge ${badgeClassForAlert(alert)}">${escapeHtml(alert)} · ${s.telemetry.risk.score}</span>
+      </div>
+      <div class="site-title">${escapeHtml(s.short_name)}</div>
+      <div class="site-sub">${escapeHtml(s.corridor)}</div>
+      <div class="site-takeaway ${takeaway.cls}">${escapeHtml(takeaway.text)}</div>
+      <div class="site-metrics-row">
+        <div class="mini-metric"><span>Ground</span><strong>${s.site_elev_m}m</strong></div>
+        <div class="mini-metric"><span>Margin</span><strong>+${s.site_hand_m}m</strong></div>
+        <div class="mini-metric"><span>Water</span><strong>${nwText}</strong></div>
+      </div>
+    `;
+    card.addEventListener("click", () => {
+      selectSite(s.id, true);
+      if (window.innerWidth <= 780) setLeftSidebarOpen(false);
+    });
+    container.appendChild(card);
+  });
+  hasAnimatedSiteCards = true;
+}
+
+function renderPortfolioMarkers() {
+  if (!portfolioGroup) return;
+  portfolioGroup.clearLayers();
+  for (const s of state.sites) {
+    const isActive = s.id === state.activeSiteId;
+    const dotColor = colorForAlertDot(s.telemetry?.risk?.alert_level);
+    const pulseHtml = isActive ? `<span class="site-marker-pulse" aria-hidden="true"></span>` : "";
+    const marker = L.marker([s.lat, s.lon], {
+      icon: L.divIcon({
+        className: "",
+        html: `<div class="site-marker-wrap">${pulseHtml}<div class="site-marker-badge ${isActive ? "active" : ""}"><span class="marker-status-dot" style="background:${dotColor};"></span>${escapeHtml(s.code)} · ${s.site_elev_m}m</div></div>`,
+        iconAnchor: [46, 14],
+      }),
+      zIndexOffset: isActive ? 1000 : 100,
+    });
+    marker.on("click", () => selectSite(s.id, true));
+    marker.bindTooltip(
+      `<strong>${escapeHtml(s.name)}</strong><br/>Ground: ${s.site_elev_m} m ASL | Margin: +${s.site_hand_m} m<br/>Nearest Water: ${s.nearest_waterbody ? escapeHtml(s.nearest_waterbody.name) + " (" + s.nearest_waterbody.distance_from_center_m + " m)" : "—"}`,
+      { direction: "top" }
+    );
+    marker.addTo(portfolioGroup);
+  }
+}
+
+async function selectSite(siteId, flyTo = true) {
+  const reqId = ++siteRequestCounter;
+  state.activeSiteId = siteId;
+  state.portfolioMode = false;
+  document.getElementById("btn-portfolio-view")?.classList.remove("active");
+  renderSiteCards();
+  renderPortfolioMarkers();
+
+  try {
+    const detail = await apiJson(`/api/sites/${siteId}`);
+    if (reqId !== siteRequestCounter) return;
+    state.activeDetail = detail;
+
+    if (flyTo && map) {
+      flyToWithRailOffset(detail.lat, detail.lon, 16);
+    }
+
+    renderDetailPanels(detail);
+    await Promise.all([
+      loadHydrologyLayer(siteId),
+      loadContoursLayer(siteId),
+      loadFloodLayer(siteId),
+    ]);
+    if (reqId !== siteRequestCounter) return;
+    renderBuffersAndParcel(detail);
+    syncRasterOverlay(detail);
+  } catch (err) {
+    showToast(`Could not load details for ${siteId}: ${err.message}`, true);
+  }
+}
+
+function buildVerdictSummary(d) {
+  const comp = d.proximity.buffer_compliance;
+  const hand = Number(d.site_hand_m ?? 0);
+  const plinth = d.parcel_stats?.recommended_min_plinth_m;
+  const fill = d.parcel_stats?.max_plinth_raise_from_low_corner_m ?? 0;
+  const nw = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody;
+
+  const box = document.getElementById("site-verdict-box");
+  const headline = document.getElementById("verdict-headline");
+  const bullets = document.getElementById("verdict-bullets");
+
+  let tierClass = "verdict-safe";
+  let title = "Elevated Ground · Low Flood Risk";
+  if (comp.tier === "critical" || hand < 1.5) {
+    tierClass = "verdict-critical";
+    title = comp.tier === "critical" && hand < 1.5
+      ? "High Caution · Low Margin & Buffer Exposure"
+      : comp.tier === "critical"
+      ? "Action Needed · Inside Primary Water Buffer"
+      : "Flood Caution · Low Drainage Freeboard";
+  } else if (comp.tier === "warning" || hand < 3.0) {
+    tierClass = "verdict-warning";
+    title = "Moderate Caution · Buffer or Surge Check Needed";
+  }
+
+  box.className = `verdict-box ${tierClass}`;
+  headline.textContent = title;
+
+  const items = [];
+  if (hand >= 4.0) {
+    items.push(`<strong>Flood Margin:</strong> +${hand.toFixed(2)} m above drainage channels — stays dry in severe storms.`);
+  } else if (hand >= 1.5) {
+    items.push(`<strong>Flood Margin:</strong> +${hand.toFixed(2)} m above drainage channels — edges may flood in 25–50 yr storms.`);
+  } else {
+    items.push(`<strong>Flood Margin:</strong> Only +${hand.toFixed(2)} m above nearby water — prone to monsoon overflow without raised plinths.`);
+  }
+
+  if (nw) {
+    const dist = comp.nearest_lake_parcel_dist_m;
+    if (!comp.lake_rmp_30m_ok) {
+      items.push(`<strong>Lake Setback:</strong> Plot edge is ${dist} m from ${escapeHtml(nw.name)} (crosses 30 m BDA &amp; 75 m NGT buffer).`);
+    } else if (!comp.lake_ngt_75m_ok) {
+      items.push(`<strong>Lake Setback:</strong> ${dist} m from ${escapeHtml(nw.name)} — clears 30 m BDA norm, inside 75 m NGT bank benchmark.`);
+    } else {
+      items.push(`<strong>Lake Setback:</strong> ${dist} m from ${escapeHtml(nw.name)} — clear of 30 m and 75 m buffers.`);
+    }
+  }
+
+  if (plinth !== undefined) {
+    items.push(`<strong>Build Floor Level:</strong> Keep minimum plinth at <strong>${plinth} m ASL</strong> (+${fill} m above lowest plot corner).`);
+  }
+
+  bullets.innerHTML = items.map((html) => `<li>${html}</li>`).join("");
+}
+
+function renderDetailPanels(d) {
+  // Top HUD & Drawer Header
+  document.getElementById("hud-site-name").textContent = d.name;
+  document.getElementById("hud-site-coords").textContent = `${d.lat.toFixed(5)}, ${d.lon.toFixed(5)} · ${d.asset_type}`;
+  document.getElementById("hud-site-elev").textContent = `${d.site_elev_m} m`;
+  const handEl = document.getElementById("hud-site-hand");
+  handEl.textContent = `+${d.site_hand_m} m`;
+  handEl.style.color = d.site_hand_m < 1.5 ? "#fecdd3" : d.site_hand_m < 3.0 ? "#fde68a" : "#86efac";
+
+  const alert = d.telemetry.risk.alert_level;
+  const hudBadge = document.getElementById("hud-alert-badge");
+  hudBadge.textContent = `${alert} · ${d.telemetry.risk.score}/100`;
+  hudBadge.className = `badge ${badgeClassForAlert(alert)}`;
+
+  document.getElementById("drawer-site-code").textContent = d.code;
+  document.getElementById("drawer-site-title").textContent = d.short_name;
+
+  // Export links for active site
+  const mapDownloadUrl = `/api/maps/${d.id}.png?download=1`;
+  document.getElementById("menu-download-site-map")?.setAttribute("href", mapDownloadUrl);
+
+  // Verdict & Terrain Tab
+  const comp = d.proximity.buffer_compliance;
+  const compPill = document.getElementById("compliance-pill");
+  compPill.textContent = plainBufferLabel(comp.tier);
+  compPill.className = `badge ${badgeClassForTier(comp.tier)}`;
+  buildVerdictSummary(d);
+  updateMapA11ySummary();
+
+  document.getElementById("det-elev").textContent = `${d.site_elev_m} m ASL`;
+  document.getElementById("det-elev-sub").textContent = `Copernicus GLO-90: ${d.copernicus_elev_m ?? "—"} m`;
+  document.getElementById("det-hand").textContent = `+${d.site_hand_m} m`;
+  document.getElementById("det-plinth").textContent = `${d.parcel_stats.recommended_min_plinth_m} m ASL`;
+  document.getElementById("det-slope").textContent = `${d.site_slope_pct}%`;
+  document.getElementById("det-locality").textContent = `Address: ${d.locality_full}`;
+
+  // Waterbody Table
+  const counts = d.proximity.counts;
+  document.getElementById("water-count-label").textContent = `${counts.waterbodies_within_2_5km} lakes · ${counts.waterways_within_2_5km} drains`;
+  const tbody = document.getElementById("waterbody-table-body");
+  tbody.innerHTML = "";
+  const combined = [
+    ...d.proximity.top_waterbodies.slice(0, 6),
+    ...d.proximity.top_drains.slice(0, 4),
+  ].sort((a, b) => a.distance_from_center_m - b.distance_from_center_m);
+
+  const defaultTarget = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody || d.proximity.nearest_drain;
+  if (!state.activeWaterTarget || state.activeWaterTarget.siteId !== d.id) {
+    state.activeWaterTarget = defaultTarget ? { siteId: d.id, osmId: defaultTarget.osm_id, pt: defaultTarget.closest_point } : null;
+  }
+
+  for (const w of combined) {
+    const tr = document.createElement("tr");
+    tr.tabIndex = 0;
+    const isSel = state.activeWaterTarget && state.activeWaterTarget.osmId === w.osm_id;
+    if (isSel) tr.classList.add("is-selected");
+    const fbTxt = w.site_freeboard_m === null ? "Outside DEM" : `${w.site_freeboard_m >= 0 ? "+" : ""}${w.site_freeboard_m}m`;
+    const areaTxt = w.area_ha ? ` (${w.area_ha} ha)` : "";
+    tr.innerHTML = `
+      <td>
+        <div class="wb-name">${escapeHtml(w.name)}</div>
+        <div class="wb-sub">${escapeHtml(w.kind)}${escapeHtml(areaTxt)} · ${escapeHtml(w.direction)}</div>
+      </td>
+      <td class="mono">${w.distance_from_center_m}m / ${w.distance_from_parcel_m}m</td>
+      <td class="mono" style="color:${(w.site_freeboard_m ?? 1) < 2.0 ? "#fde68a" : "#86efac"};">${fbTxt}</td>
+    `;
+    const inspectRow = async () => {
+      tbody.querySelectorAll("tr").forEach((r) => r.classList.remove("is-selected"));
+      tr.classList.add("is-selected");
+      state.activeWaterTarget = { siteId: d.id, osmId: w.osm_id, pt: w.closest_point };
+      if (map) map.panTo([w.closest_point.lat, w.closest_point.lon]);
+      try {
+        const cs = await apiJson(
+          `/api/sites/${d.id}/cross-section?target_lat=${w.closest_point.lat}&target_lon=${w.closest_point.lon}&target_name=${encodeURIComponent(w.name)}`
+        );
+        d.cross_section = cs;
+        renderCrossSectionChart(cs, w.closest_point);
+        showToast(`Cross-section updated to ${w.name}.`);
+      } catch (err) {
+        showToast(`Could not load cross-section: ${err.message}`, true);
+      }
+    };
+    tr.addEventListener("click", inspectRow);
+    tr.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        inspectRow();
+      }
+    });
+    tbody.appendChild(tr);
+  }
+
+  // Scenario Matrix Table
+  renderScenarioTable(d);
+
+  // Cross-section Chart
+  if (d.cross_section) {
+    const pt = state.activeWaterTarget?.pt || (defaultTarget ? defaultTarget.closest_point : null);
+    renderCrossSectionChart(d.cross_section, pt);
+  }
+
+  // Remaining tabs
+  renderTelemetryTab(d.telemetry);
+  renderParcelTab(d);
+  renderHandoverTab(d);
+}
+
+function renderScenarioTable(d) {
+  const scBody = document.getElementById("scenario-table-body");
+  scBody.innerHTML = "";
+  for (const sc of d.scenario_matrix) {
+    const tr = document.createElement("tr");
+    tr.tabIndex = 0;
+    if (Math.abs(sc.surge_m - state.surgeM) < 0.05) {
+      tr.classList.add("is-selected");
+    }
+    tr.innerHTML = `
+      <td><strong>${escapeHtml(sc.label)}</strong></td>
+      <td class="mono" style="color:${sc.site_depth_m > 0 ? "#fecdd3" : "#86efac"};">${sc.site_depth_m} m</td>
+      <td class="mono">${sc.parcel_pct_inundated}%</td>
+      <td class="mono">${sc.pct_inundated_500m}%</td>
+    `;
+    const applyRow = () => setSurgeLevel(sc.surge_m);
+    tr.addEventListener("click", applyRow);
+    tr.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        applyRow();
+      }
+    });
+    scBody.appendChild(tr);
+  }
+}
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function updateMapA11ySummary(floodMeta = null) {
+  const summaryEl = document.getElementById("map-a11y-summary");
+  const d = state.activeDetail;
+  if (!summaryEl || !d) return;
+  const alert = d.telemetry?.risk?.alert_level || "NORMAL";
+  const setback = plainBufferLabel(d.proximity?.buffer_compliance?.tier || "safe");
+  let msg = `Focused on ${d.code} (${d.short_name}) in ${d.corridor}. Ground elevation ${d.site_elev_m} m ASL, drainage safety margin +${d.site_hand_m} m, ${setback}, weather status ${alert}, simulated flood rise +${state.surgeM.toFixed(1)} m.`;
+  if (floodMeta) {
+    const plotPct = floodMeta.parcel_stats ? floodMeta.parcel_stats.pct_inundated_at_surge : 0;
+    msg += ` Site center water depth ${floodMeta.site_depth_m} m, plot flooded ${plotPct}%, 500m area flooded ${floodMeta.pct_inundated_500m}%.`;
+  }
+  summaryEl.textContent = msg;
+}
+
+function renderCrossSectionChart(cs, targetPt) {
+  document.getElementById("cross-target-label").textContent = `${cs.target_name} (${cs.waterbody_edge_dist_m}m)`;
+  if (crossSectionConnector && map) {
+    map.removeLayer(crossSectionConnector);
+    crossSectionConnector = null;
+  }
+  if (targetPt && state.activeDetail && map) {
+    crossSectionConnector = L.polyline(
+      [
+        [state.activeDetail.lat, state.activeDetail.lon],
+        [targetPt.lat, targetPt.lon],
+      ],
+      { color: "#f43f5e", weight: 2.5, dashArray: "6 5", opacity: 0.9 }
+    ).addTo(map);
+  }
+
+  if (typeof Chart === "undefined") return;
+  const labels = cs.points.map((p) => `${Math.round(p.distance_m)}m`);
+  const terrainElev = cs.points.map((p) => p.elevation_m);
+  const floodSurface = cs.points.map((p) => +(p.water_datum_m + state.surgeM).toFixed(2));
+  const minElev = Math.min(...terrainElev);
+  const maxElev = Math.max(...terrainElev);
+
+  const ctx = document.getElementById("chart-cross-section");
+  ctx.setAttribute(
+    "aria-label",
+    `Elevation cross-section to ${cs.target_name} (${cs.waterbody_edge_dist_m}m away): ground spans ${minElev.toFixed(1)} to ${maxElev.toFixed(1)} m ASL against +${state.surgeM.toFixed(1)} m simulated flood rise.`
+  );
+  if (crossSectionChart) crossSectionChart.destroy();
+  crossSectionChart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Ground Elevation (m ASL)",
+          data: terrainElev,
+          borderColor: "#fbbf24",
+          backgroundColor: "rgba(251, 191, 36, 0.16)",
+          fill: true,
+          borderWidth: 2,
+          pointRadius: 0,
+          tension: 0.25,
+        },
+        {
+          label: `Flood Level (+${state.surgeM.toFixed(1)}m rise)`,
+          data: floodSurface,
+          borderColor: "#38bdf8",
+          backgroundColor: "rgba(56, 189, 248, 0.18)",
+          fill: "start",
+          borderDash: [5, 4],
+          borderWidth: 2,
+          pointRadius: 0,
+          tension: 0.2,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: prefersReducedMotion() ? false : { duration: 360 },
+      plugins: {
+        legend: { labels: { color: "#e2e8f0", font: { size: 11 } } },
+      },
+      scales: {
+        x: {
+          title: { display: true, text: "Distance from Site Center", color: "#8eaac8", font: { size: 10.5 } },
+          ticks: { color: "#b9cfe6", maxTicksLimit: 6, font: { size: 10.5 } },
+          grid: { color: "rgba(255,255,255,0.05)" },
+        },
+        y: {
+          title: { display: true, text: "m ASL", color: "#8eaac8", font: { size: 10.5 } },
+          ticks: { color: "#b9cfe6", font: { size: 10.5 } },
+          grid: { color: "rgba(255,255,255,0.07)" },
+        },
+      },
+    },
+  });
+}
+
+function renderTelemetryTab(tel) {
+  const srcPill = document.getElementById("live-source-pill");
+  const isLive = tel.source_mode === "live";
+  srcPill.textContent = isLive ? "Live Open-Meteo" : tel.source_mode === "cached_fallback" ? "Offline Cache" : "Synced Cache";
+  srcPill.className = `badge ${tel.source_mode === "cached_fallback" ? "badge-watch" : "badge-safe"}`;
+
+  const syncMeta = document.getElementById("live-sync-meta");
+  syncMeta.textContent = `Last weather snapshot: ${formatSyncTime(tel.fetched_at_utc)} · Click Sync Weather above for fresh readings.`;
+
+  const scoreEl = document.getElementById("live-risk-score");
+  scoreEl.textContent = `${tel.risk.score} / 100 (${tel.risk.alert_level})`;
+  scoreEl.style.color = tel.risk.score >= 55 ? "#fed7aa" : tel.risk.score >= 32 ? "#fde68a" : "#86efac";
+
+  document.getElementById("live-cond").textContent = `${tel.current.weather_label} · ${tel.current.temperature_c ?? "—"}°C · ${tel.current.humidity_pct ?? "—"}% RH`;
+  document.getElementById("live-rain-pair").textContent = `${tel.hydro_metrics.past_72h_rain_mm} / ${tel.hydro_metrics.next_24h_rain_mm} mm`;
+  document.getElementById("live-soil").textContent = `${tel.hydro_metrics.soil_moisture_0_7cm} m³/m³`;
+  document.getElementById("live-discharge").textContent = `${tel.hydro_metrics.river_discharge_m3s} m³/s (${tel.hydro_metrics.discharge_ratio}x)`;
+  document.getElementById("live-peak-hr").textContent = `${tel.hydro_metrics.max_hourly_intensity_mm} mm/hr`;
+
+  const cfg = tel.risk.thresholds;
+  document.getElementById("cfg-watch").value = cfg.watch_rain_24h_mm;
+  document.getElementById("cfg-warning").value = cfg.warning_rain_24h_mm;
+  document.getElementById("cfg-critical").value = cfg.critical_rain_24h_mm;
+  document.getElementById("cfg-freeboard").value = cfg.min_safe_freeboard_m;
+
+  if (typeof Chart === "undefined") return;
+
+  const noMotion = prefersReducedMotion();
+  const maxDailyRain = Math.max(0, ...tel.daily_series.map((d) => d.precip_mm || 0));
+  const rCtx = document.getElementById("chart-rainfall");
+  rCtx.setAttribute(
+    "aria-label",
+    `10-day rainfall chart: past 3 days total ${tel.hydro_metrics.past_72h_rain_mm} mm, next 24h ${tel.hydro_metrics.next_24h_rain_mm} mm, daily peak ${maxDailyRain.toFixed(1)} mm.`
+  );
+  if (rainfallChart) rainfallChart.destroy();
+  rainfallChart = new Chart(rCtx, {
+    type: "bar",
+    data: {
+      labels: tel.daily_series.map((d) => d.date.slice(5)),
+      datasets: [
+        {
+          label: "Past 3d Observed (mm)",
+          data: tel.daily_series.map((d, idx) => (idx < 3 ? d.precip_mm : null)),
+          backgroundColor: "rgba(148, 163, 184, 0.45)",
+          borderColor: "#cbd5e1",
+          borderWidth: 1.5,
+          borderRadius: 4,
+          stack: "rain",
+        },
+        {
+          label: "7d Forecast (mm)",
+          data: tel.daily_series.map((d, idx) => (idx >= 3 ? d.precip_mm : null)),
+          backgroundColor: "rgba(56, 189, 248, 0.85)",
+          borderColor: "#38bdf8",
+          borderWidth: 0,
+          borderRadius: 4,
+          stack: "rain",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: noMotion ? false : { duration: 360 },
+      plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 11 } } } },
+      scales: {
+        x: { stacked: true, ticks: { color: "#b9cfe6", font: { size: 10.5 } }, grid: { display: false } },
+        y: {
+          stacked: true,
+          title: { display: true, text: "mm / day", color: "#8eaac8", font: { size: 10.5 } },
+          ticks: { color: "#b9cfe6", font: { size: 10.5 } },
+          grid: { color: "rgba(255,255,255,0.06)" },
+        },
+      },
+    },
+  });
+
+  const maxDis = Math.max(0, ...tel.discharge_series.map((d) => d.discharge_m3s || 0));
+  const dCtx = document.getElementById("chart-discharge");
+  dCtx.setAttribute(
+    "aria-label",
+    `Catchment river discharge trend: current ${tel.hydro_metrics.river_discharge_m3s} m³/s (${tel.hydro_metrics.discharge_ratio}x normal), peak ${maxDis.toFixed(1)} m³/s.`
+  );
+  if (dischargeChart) dischargeChart.destroy();
+  dischargeChart = new Chart(dCtx, {
+    type: "line",
+    data: {
+      labels: tel.discharge_series.map((d) => d.date.slice(5)),
+      datasets: [
+        {
+          label: "River Discharge (m³/s)",
+          data: tel.discharge_series.map((d) => d.discharge_m3s),
+          borderColor: "#14b8a6",
+          backgroundColor: "rgba(20, 184, 166, 0.16)",
+          fill: true,
+          borderWidth: 2,
+          pointRadius: 2,
+          tension: 0.3,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: noMotion ? false : { duration: 360 },
+      plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: "#b9cfe6", maxTicksLimit: 7, font: { size: 10.5 } }, grid: { display: false } },
+        y: {
+          title: { display: true, text: "m³/s", color: "#8eaac8", font: { size: 10.5 } },
+          ticks: { color: "#b9cfe6", font: { size: 10.5 } },
+          grid: { color: "rgba(255,255,255,0.06)" },
+        },
+      },
+    },
+  });
+}
+
+function renderParcelTab(d) {
+  const ps = d.parcel_stats || {};
+  document.getElementById("parcel-type-pill").textContent = d.parcel.is_custom ? "Custom Plot" : "Estimated Box";
+  document.getElementById("parcel-mode-hint").textContent = d.parcel.is_custom
+    ? `Active boundary: ${d.parcel.label}. Setback and flood figures reflect your exact parcel.`
+    : "Showing an estimated survey box. Trace your actual boundary on the map or upload a GeoJSON file for exact setback and plinth figures.";
+
+  document.getElementById("pcl-area").textContent = `${ps.area_m2 ?? "—"} m² (${ps.area_acres ?? "—"} ac)`;
+  document.getElementById("pcl-elev-range").textContent = `${ps.min_elev_m ?? "—"} – ${ps.max_elev_m ?? "—"} m`;
+  document.getElementById("pcl-min-hand").textContent = `+${ps.min_hand_m ?? "—"} m`;
+  document.getElementById("pcl-100yr-pct").textContent = `${ps.pct_inundated_100yr ?? "—"}%`;
+  document.getElementById("pcl-plinth").textContent = `${ps.recommended_min_plinth_m ?? "—"} m ASL`;
+  document.getElementById("pcl-fill").textContent = `+${ps.max_plinth_raise_from_low_corner_m ?? "—"} m`;
+
+  const bc = d.proximity.buffer_compliance;
+  const auditEl = document.getElementById("buffer-audit-details");
+  auditEl.innerHTML = `
+    <div class="audit-row">
+      <div>Lake Setback (Plot Edge → Major Lake): <strong class="mono">${bc.nearest_lake_parcel_dist_m} m</strong></div>
+      <div class="audit-badges">
+        <span class="badge ${bc.lake_rmp_30m_ok ? "badge-safe" : "badge-critical"}">BDA 30m: ${bc.lake_rmp_30m_ok ? "Clear (≥30m)" : "Within 30m Buffer"}</span>
+        <span class="badge ${bc.lake_ngt_75m_ok ? "badge-safe" : "badge-watch"}">NGT 75m: ${bc.lake_ngt_75m_ok ? "Clear (≥75m)" : "Within 75m Zone"}</span>
+      </div>
+    </div>
+    <div class="audit-row">
+      <div>Drain / Rajakaluve Setback (Plot Edge → Drain): <strong class="mono">${bc.nearest_drain_parcel_dist_m} m</strong></div>
+      <div class="audit-badges">
+        <span class="badge ${bc.drain_rmp_25m_ok ? "badge-safe" : "badge-critical"}">25m Drain Rule: ${bc.drain_rmp_25m_ok ? "Clear (≥25m)" : "Within 25m Buffer"}</span>
+      </div>
+    </div>
+  `;
+
+  renderInspectionsList(d.inspections || []);
+}
+
+function renderInspectionsList(logs) {
+  const el = document.getElementById("inspection-list");
+  if (!logs.length) {
+    el.innerHTML = `<div class="empty-state-box">No field visits logged for this site yet. Add an observation above to keep a permanent audit trail.</div>`;
+    return;
+  }
+  el.innerHTML = logs
+    .map(
+      (l) => `
+      <div class="inspection-entry">
+        <div class="inspection-entry-head">
+          <strong>${escapeHtml(l.inspector)}</strong>
+          <span class="badge ${l.status === "Clear" || l.status === "Mitigated" ? "badge-safe" : "badge-watch"}">${escapeHtml(l.status)}</span>
+        </div>
+        <div class="inspection-notes">${escapeHtml(l.notes)}</div>
+        <div class="inspection-meta mono">
+          ${escapeHtml(l.created_at)} ${l.observed_water_level_m !== null ? `· Obs Level: ${escapeHtml(l.observed_water_level_m)}m` : ""}
+        </div>
+      </div>
+    `
+    )
+    .join("");
+}
+
+function renderHandoverTab(d) {
+  const list = d.checklist || [];
+  const done = list.filter((i) => i.completed).length;
+  const total = list.length || 6;
+  document.getElementById("checklist-progress-label").textContent = `${done} of ${total} Verified`;
+  document.getElementById("tab-handover-count").textContent = `${done}/${total}`;
+  document.getElementById("checklist-progress-fill").style.width = `${Math.round((done / total) * 100)}%`;
+
+  const box = document.getElementById("checklist-container");
+  box.innerHTML = "";
+  for (const item of list) {
+    const row = document.createElement("label");
+    row.className = "checklist-item";
+    row.innerHTML = `
+      <input type="checkbox" ${item.completed ? "checked" : ""} />
+      <div style="flex:1;">
+        <div class="checklist-title">${escapeHtml(item.title)}</div>
+        <div class="checklist-desc">${escapeHtml(item.description)}</div>
+        <div class="checklist-note">${escapeHtml(item.reviewer_note)}</div>
+      </div>
+    `;
+    const cb = row.querySelector("input");
+    cb.addEventListener("change", async () => {
+      const nextChecked = cb.checked;
+      cb.disabled = true;
+      try {
+        const resp = await apiJson(`/api/sites/${d.id}/checklist`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            item_key: item.item_key,
+            completed: nextChecked,
+            reviewer_note: nextChecked ? "Verified & approved for client handover." : "Re-opened for field verification.",
+          }),
+        });
+        d.checklist = resp.checklist;
+        renderHandoverTab(d);
+        showToast(nextChecked ? `Verified: ${item.title}` : `Re-opened: ${item.title}`);
+      } catch (err) {
+        cb.checked = !nextChecked;
+        showToast(`Could not update checklist: ${err.message}`, true);
+      } finally {
+        cb.disabled = false;
+      }
+    });
+    box.appendChild(row);
+  }
+
+  document.getElementById("highres-map-preview").src = `/api/maps/${d.id}.png?t=${Date.now()}`;
+  document.getElementById("highres-map-link").href = `/api/maps/${d.id}.png`;
+  document.getElementById("highres-map-download").href = `/api/maps/${d.id}.png?download=1`;
+}
+
+async function loadHydrologyLayer(siteId) {
+  if (!waterGroup) return;
+  waterGroup.clearLayers();
+  if (!state.layers.water) return;
+  const gj = await apiJson(`/api/sites/${siteId}/hydrology`);
+  L.geoJSON(gj, {
+    style: (feat) => {
+      if (feat.properties.category === "waterbody") {
+        return { color: "#0284c7", weight: 1.5, fillColor: "#0ea5e9", fillOpacity: 0.35 };
+      }
+      return { color: "#38bdf8", weight: 2.2, opacity: 0.85 };
+    },
+    onEachFeature: (feat, layer) => {
+      const p = feat.properties;
+      layer.bindTooltip(`<strong>${escapeHtml(p.name)}</strong><br/>Type: ${escapeHtml(p.kind)}`, { sticky: true });
+    },
+  }).addTo(waterGroup);
+}
+
+async function loadContoursLayer(siteId) {
+  if (!contourGroup) return;
+  contourGroup.clearLayers();
+  if (!state.layers.contours) return;
+  const gj = await apiJson(`/api/sites/${siteId}/contours?interval=${state.contourInterval}&radius=1300`);
+  let labelCounter = 0;
+  L.geoJSON(gj, {
+    style: (feat) => {
+      const major = feat.properties.is_major;
+      return {
+        color: major ? "#f59e0b" : "#fde68a",
+        weight: major ? 1.6 : 0.75,
+        opacity: major ? 0.85 : 0.42,
+      };
+    },
+    onEachFeature: (feat, layer) => {
+      const p = feat.properties;
+      layer.bindTooltip(`Contour: ${p.elevation_m} m ASL`, { sticky: true });
+      if (p.is_major && labelCounter % 3 === 0) {
+        const coords = feat.geometry.coordinates;
+        if (coords && coords.length > 6) {
+          const mid = coords[Math.floor(coords.length / 2)];
+          L.tooltip({ permanent: true, direction: "center", className: "contour-label" })
+            .setLatLng([mid[1], mid[0]])
+            .setContent(`${escapeHtml(p.label)}`)
+            .addTo(contourGroup);
+        }
+      }
+      labelCounter++;
+    },
+  }).addTo(contourGroup);
+}
+
+async function loadFloodLayer(siteId) {
+  if (!floodGroup) return;
+  floodGroup.clearLayers();
+  const data = await apiJson(`/api/sites/${siteId}/flood?surge=${state.surgeM}&radius=1300`);
+  const m = data.metadata;
+  const depthEl = document.getElementById("sim-site-depth");
+  animateNumber(depthEl, m.site_depth_m, " m", 2);
+  depthEl.style.color = m.site_depth_m > 0 ? "#fecdd3" : "#86efac";
+
+  const plotPct = m.parcel_stats ? m.parcel_stats.pct_inundated_at_surge : 0;
+  const plotEl = document.getElementById("sim-parcel-pct");
+  animateNumber(plotEl, plotPct, "%", 1);
+  plotEl.style.color = plotPct > 15 ? "#fecdd3" : plotPct > 0 ? "#fde68a" : "#86efac";
+
+  animateNumber(document.getElementById("sim-500m-pct"), m.pct_inundated_500m, "%", 1);
+  updateMapA11ySummary(m);
+
+  if (!state.layers.flood) return;
+  L.geoJSON(data, {
+    style: (feat) => ({
+      stroke: false,
+      fillColor: feat.properties.color,
+      fillOpacity: feat.properties.opacity,
+    }),
+    onEachFeature: (feat, layer) => {
+      layer.bindTooltip(`Flood Depth: ${escapeHtml(feat.properties.label)}`, { sticky: true });
+    },
+  }).addTo(floodGroup);
+}
+
+function renderBuffersAndParcel(d) {
+  if (!bufferGroup || !parcelGroup) return;
+  bufferGroup.clearLayers();
+  parcelGroup.clearLayers();
+
+  if (state.layers.buffers) {
+    L.circle([d.lat, d.lon], { radius: 250, color: "#94a3b8", weight: 1, dashArray: "4 6", fill: false }).addTo(bufferGroup);
+    L.circle([d.lat, d.lon], { radius: 500, color: "#64748b", weight: 1, dashArray: "4 8", fill: false }).addTo(bufferGroup);
+
+    const nw = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody;
+    if (nw) {
+      L.circle([nw.closest_point.lat, nw.closest_point.lon], {
+        radius: 30,
+        color: "#f43f5e",
+        weight: 1.5,
+        dashArray: "4 4",
+        fill: false,
+      })
+        .bindTooltip("30m BDA RMP Lake Buffer Reference")
+        .addTo(bufferGroup);
+      L.circle([nw.closest_point.lat, nw.closest_point.lon], {
+        radius: 75,
+        color: "#f97316",
+        weight: 1.5,
+        dashArray: "5 5",
+        fill: false,
+      })
+        .bindTooltip("75m NGT Lake Buffer Benchmark")
+        .addTo(bufferGroup);
+    }
+  }
+
+  if (state.layers.parcel && d.parcel && d.parcel.geometry) {
+    L.geoJSON(d.parcel.geometry, {
+      style: { color: "#10b981", weight: 2.5, fillColor: "#10b981", fillOpacity: 0.14 },
+    })
+      .bindTooltip(`${escapeHtml(d.parcel.label)} (${d.parcel_stats.area_m2} m²)`)
+      .addTo(parcelGroup);
+  }
+}
+
+function syncRasterOverlay(d) {
+  if (!map) return;
+  if (overlayRasterLayer) {
+    map.removeLayer(overlayRasterLayer);
+    overlayRasterLayer = null;
+  }
+  const mode = state.layers.hand ? "hand" : state.layers.relief ? "relief" : null;
+  if (!mode || !d.overlay_bounds) return;
+  overlayRasterLayer = L.imageOverlay(`/api/sites/${d.id}/overlay/${mode}.png`, d.overlay_bounds, {
+    opacity: 0.72,
+    interactive: false,
+  }).addTo(map);
+}
+
+function syncSurgeColorMotion(surgeM) {
+  const pct = Math.max(0, Math.min(100, (surgeM / 5.0) * 100));
+  let tint = "oklch(0.74 0.11 182)";
+  let bg = "oklch(0.74 0.11 182 / 0.16)";
+  if (surgeM > 3.0) {
+    tint = "oklch(0.66 0.21 20)";
+    bg = "oklch(0.66 0.21 20 / 0.20)";
+  } else if (surgeM > 1.8) {
+    tint = "oklch(0.76 0.16 65)";
+    bg = "oklch(0.76 0.16 65 / 0.18)";
+  } else if (surgeM > 0.9) {
+    tint = "oklch(0.74 0.15 232)";
+    bg = "oklch(0.74 0.15 232 / 0.18)";
+  } else if (surgeM > 0) {
+    tint = "oklch(0.77 0.13 212)";
+    bg = "oklch(0.77 0.13 212 / 0.16)";
+  }
+  const root = document.documentElement.style;
+  root.setProperty("--surge-pct", `${pct.toFixed(1)}%`);
+  root.setProperty("--surge-tint", tint);
+  root.setProperty("--surge-bg", bg);
+}
+
+function setSurgeLevel(val) {
+  state.surgeM = Math.max(0, Math.min(5, Number(parseFloat(val).toFixed(1))));
+  document.getElementById("surge-slider").value = state.surgeM;
+  document.getElementById("sim-surge-readout").textContent = `+${state.surgeM.toFixed(1)} m`;
+  syncSurgeColorMotion(state.surgeM);
+
+  const desc =
+    state.surgeM === 0
+      ? "Dry Baseline / Normal Lake Level"
+      : state.surgeM <= 0.9
+      ? "10-Year Monsoon Runoff Surge"
+      : state.surgeM <= 1.8
+      ? "25-Year Storm Surplus Overflow"
+      : state.surgeM <= 3.0
+      ? "50-Year Extreme Flood Event"
+      : "100-Year Probable Maximum Flood";
+  document.getElementById("sim-scenario-desc").textContent = desc;
+
+  document.querySelectorAll(".preset-btn").forEach((b) => {
+    b.classList.toggle("active", Math.abs(parseFloat(b.dataset.surge) - state.surgeM) < 0.05);
+  });
+  if (state.activeDetail) {
+    renderScenarioTable(state.activeDetail);
+  }
+
+  clearTimeout(floodDebounceTimer);
+  floodDebounceTimer = setTimeout(async () => {
+    try {
+      await loadFloodLayer(state.activeSiteId);
+      if (state.activeDetail && state.activeDetail.cross_section) {
+        const pt = state.activeWaterTarget?.pt;
+        const wb = state.activeDetail.proximity.nearest_major_lake || state.activeDetail.proximity.nearest_waterbody;
+        renderCrossSectionChart(state.activeDetail.cross_section, pt || (wb ? wb.closest_point : null));
+      }
+    } catch (err) {
+      showToast(`Flood simulation failed: ${err.message}`, true);
+    }
+  }, 110);
+}
+
+// Custom Plot Boundary Drawing with Undo & Step Status
+function updateDrawingStatus() {
+  const count = state.drawPoints.length;
+  const statusEl = document.getElementById("draw-status-text");
+  const undoBtn = document.getElementById("btn-undo-parcel-pt");
+  const finishBtn = document.getElementById("btn-finish-parcel");
+
+  if (count === 0) {
+    statusEl.textContent = "Click corners on the map to outline your plot · 0 points placed (need 3+)";
+  } else if (count < 3) {
+    statusEl.textContent = `${count} point${count === 1 ? "" : "s"} placed · Click ${3 - count} more corner${3 - count === 1 ? "" : "s"}`;
+  } else {
+    statusEl.textContent = `${count} corners placed · Ready to save plot boundary or add more corners`;
+  }
+
+  undoBtn.disabled = count === 0;
+  finishBtn.disabled = count < 3;
+}
+
+function startDrawingParcel() {
+  state.drawing = true;
+  state.drawPoints = [];
+  if (state.drawTempGroup) state.drawTempGroup.clearLayers();
+  document.getElementById("btn-draw-parcel").disabled = true;
+  document.getElementById("draw-helper-bar").hidden = false;
+  if (map) map.getContainer().style.cursor = "crosshair";
+  updateDrawingStatus();
+  showToast("Click corners on the satellite map to trace your plot.");
+}
+
+function stopDrawingParcel() {
+  state.drawing = false;
+  state.drawPoints = [];
+  if (state.drawTempGroup) state.drawTempGroup.clearLayers();
+  document.getElementById("btn-draw-parcel").disabled = false;
+  document.getElementById("draw-helper-bar").hidden = true;
+  if (map) map.getContainer().style.cursor = "";
+}
+
+function undoDrawingPoint() {
+  if (!state.drawing || !state.drawPoints.length) return;
+  state.drawPoints.pop();
+  renderDrawingPreview();
+}
+
+function renderDrawingPreview() {
+  if (state.drawTempGroup) state.drawTempGroup.clearLayers();
+  for (const pt of state.drawPoints) {
+    L.circleMarker(pt, { radius: 5, color: "#10b981", fillColor: "#fff", fillOpacity: 1 }).addTo(state.drawTempGroup);
+  }
+  if (state.drawPoints.length >= 2) {
+    L.polygon(state.drawPoints, { color: "#10b981", dashArray: "4 4", fillOpacity: 0.22 }).addTo(state.drawTempGroup);
+  }
+  updateDrawingStatus();
+}
+
+async function saveDrawnParcel() {
+  if (state.drawPoints.length < 3) {
+    showToast("Place at least 3 corners on the map before saving.", true);
+    return;
+  }
+  const finishBtn = document.getElementById("btn-finish-parcel");
+  finishBtn.disabled = true;
+  finishBtn.textContent = "Saving...";
+  try {
+    const ring = state.drawPoints.map((p) => [p[1], p[0]]);
+    ring.push(ring[0]);
+    await apiJson(`/api/sites/${state.activeSiteId}/parcel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        geometry: { type: "Polygon", coordinates: [ring] },
+        label: "Client Survey Boundary",
+        surge_m: state.surgeM,
+      }),
+    });
+    stopDrawingParcel();
+    await loadPortfolio(false);
+    await selectSite(state.activeSiteId, false);
+    switchInspectorTab("parcel");
+    setRightSidebarOpen(true);
+    showToast("Plot boundary saved & setback audit updated.");
+  } catch (err) {
+    showToast(`Failed to save plot boundary: ${err.message}`, true);
+  } finally {
+    finishBtn.textContent = "Save Plot";
+  }
+}
+
+function extractPolygonFromGeoJson(parsed) {
+  let geom = parsed;
+  if (parsed?.type === "FeatureCollection") {
+    const polyFeat = (parsed.features || []).find(
+      (f) => f?.geometry?.type === "Polygon" || f?.geometry?.type === "MultiPolygon"
+    );
+    geom = polyFeat ? polyFeat.geometry : null;
+  } else if (parsed?.type === "Feature") {
+    geom = parsed.geometry;
+  }
+
+  if (!geom) return null;
+  if (geom.type === "MultiPolygon" && Array.isArray(geom.coordinates) && geom.coordinates.length) {
+    // Pick the polygon ring with the most vertices as primary plot boundary
+    const best = geom.coordinates.reduce((a, b) => ((b[0]?.length || 0) > (a[0]?.length || 0) ? b : a));
+    return { type: "Polygon", coordinates: best };
+  }
+  if (geom.type === "Polygon") return geom;
+  return null;
+}
+
+// Accessible Modal Focus & Tab-Trap Helpers
+let activeModalEl = null;
+let lastModalOpener = null;
+
+function getFocusableElements(container) {
+  const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return Array.from(container.querySelectorAll(sel)).filter(
+    (el) => el.offsetParent !== null || getComputedStyle(el).position === "fixed"
+  );
+}
+
+function openModal(modalEl, openerEl) {
+  if (!modalEl) return;
+  lastModalOpener = openerEl || document.activeElement;
+  activeModalEl = modalEl;
+  modalEl.classList.add("open");
+  requestAnimationFrame(() => {
+    const focusables = getFocusableElements(modalEl);
+    if (focusables.length) focusables[0].focus();
+  });
+}
+
+function closeModal(modalEl) {
+  if (!modalEl || !modalEl.classList.contains("open")) return;
+  modalEl.classList.remove("open");
+  if (activeModalEl === modalEl) {
+    activeModalEl = null;
+  }
+  const opener = lastModalOpener;
+  lastModalOpener = null;
+  if (opener && typeof opener.focus === "function") {
+    opener.focus();
+  }
+}
+
+// Form Validation & Error Summary Helpers
+function setFieldError(inputId, errId, message) {
+  const input = document.getElementById(inputId);
+  const errEl = document.getElementById(errId);
+  if (input) {
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", errId);
+  }
+  if (errEl) {
+    errEl.textContent = message;
+    errEl.hidden = false;
+  }
+}
+
+function clearFieldError(inputId, errId) {
+  const input = document.getElementById(inputId);
+  const errEl = document.getElementById(errId);
+  if (input) {
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
+  }
+  if (errEl) {
+    errEl.textContent = "";
+    errEl.hidden = true;
+  }
+}
+
+function showFormErrorSummary(summaryEl, heading, items) {
+  if (!summaryEl) return;
+  summaryEl.innerHTML = "";
+  const title = document.createElement("div");
+  title.className = "form-error-title";
+  title.textContent = heading;
+  summaryEl.appendChild(title);
+
+  if (items && items.length) {
+    const ul = document.createElement("ul");
+    for (const item of items) {
+      const li = document.createElement("li");
+      if (item.inputId) {
+        const a = document.createElement("a");
+        a.href = `#${item.inputId}`;
+        a.textContent = item.message;
+        a.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          document.getElementById(item.inputId)?.focus();
+        });
+        li.appendChild(a);
+      } else {
+        li.textContent = item.message;
+      }
+      ul.appendChild(li);
+    }
+    summaryEl.appendChild(ul);
+  }
+  summaryEl.hidden = false;
+  summaryEl.focus();
+}
+
+// Executive Report Modal Generator
+async function openExecutiveReport(openerEl = null) {
+  const modal = document.getElementById("report-modal");
+  const body = document.getElementById("report-body");
+  openModal(modal, openerEl || document.getElementById("btn-open-report"));
+  body.innerHTML = "<p>Compiling terrain contours, lake setbacks, and live weather risk for all 6 sites...</p>";
+
+  try {
+    await loadPortfolio(false);
+    const details = await Promise.all(state.sites.map((s) => apiJson(`/api/sites/${s.id}`)));
+
+    const rowsHtml = details
+      .map((d) => {
+        const nw = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody;
+        const nd = d.proximity.nearest_drain;
+        return `
+        <tr>
+          <td><strong>${escapeHtml(d.code)}</strong><br/><span style="color:#475569;font-size:11px;">${escapeHtml(d.short_name)}</span></td>
+          <td style="font-family:monospace;font-size:11px;">${d.lat.toFixed(6)}, ${d.lon.toFixed(6)}</td>
+          <td><strong>${d.site_elev_m} m</strong><br/><span style="font-size:11px;color:#475569;">Cop: ${d.copernicus_elev_m ?? "—"} m</span></td>
+          <td><strong>+${d.site_hand_m} m</strong></td>
+          <td>${nw ? `${escapeHtml(nw.name)} (${nw.distance_from_center_m} m, ${escapeHtml(nw.direction)})` : "—"}</td>
+          <td>${nd ? `${escapeHtml(nd.name)} (${nd.distance_from_center_m} m)` : "—"}</td>
+          <td><strong>${d.parcel_stats.recommended_min_plinth_m} m ASL</strong></td>
+          <td><strong>${escapeHtml(d.telemetry.risk.alert_level)}</strong> (${d.telemetry.risk.score}/100)</td>
+        </tr>
+      `;
+      })
+      .join("");
+
+    const siteSheetsHtml = details
+      .map((d) => {
+        const nw = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody;
+        const sc100 = d.scenario_matrix.find((x) => x.id === "100yr") || {};
+        const sc25 = d.scenario_matrix.find((x) => x.id === "25yr") || {};
+        return `
+        <div class="report-site-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h3 style="margin:0;color:#0f172a;">${escapeHtml(d.name)}</h3>
+            <span style="padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:#e0f2fe;color:#0369a1;">
+              ${escapeHtml(d.telemetry.risk.alert_level)} · Risk ${d.telemetry.risk.score}/100
+            </span>
+          </div>
+          <p style="margin:4px 0 10px;color:#475569;font-size:12px;">
+            Coordinates: <strong>${d.lat.toFixed(6)}, ${d.lon.toFixed(6)}</strong> | ${escapeHtml(d.locality_full)}
+          </p>
+          <table class="report-table" style="margin:6px 0;">
+            <tr>
+              <th>Site DEM Elevation</th><td>${d.site_elev_m} m ASL (Copernicus ${d.copernicus_elev_m ?? "—"} m)</td>
+              <th>Flood Safety Margin (HAND)</th><td>+${d.site_hand_m} m</td>
+            </tr>
+            <tr>
+              <th>Nearest Major Waterbody</th><td>${nw ? `${escapeHtml(nw.name)} — ${nw.distance_from_center_m} m (${escapeHtml(nw.direction)}), FTL ~${nw.water_surface_elev_m} m` : "—"}</td>
+              <th>Recommended Min Plinth</th><td><strong>${d.parcel_stats.recommended_min_plinth_m} m ASL</strong></td>
+            </tr>
+            <tr>
+              <th>25-Yr Storm (+1.5m) Exposure</th><td>Plot Inundated: ${sc25.parcel_pct_inundated ?? 0}% | Center Depth: ${sc25.site_depth_m ?? 0} m</td>
+              <th>100-Yr PMF (+4.0m) Exposure</th><td>Plot Inundated: ${sc100.parcel_pct_inundated ?? 0}% | Center Depth: ${sc100.site_depth_m ?? 0} m</td>
+            </tr>
+            <tr>
+              <th>Buffer Compliance Audit</th><td colspan="3">${escapeHtml(d.proximity.buffer_compliance.status)} (Lake setback: ${d.proximity.buffer_compliance.nearest_lake_parcel_dist_m} m · Drain setback: ${d.proximity.buffer_compliance.nearest_drain_parcel_dist_m} m)</td>
+            </tr>
+          </table>
+          <img class="report-map-thumb" src="/api/maps/${d.id}.png" alt="${escapeHtml(d.code)} High Resolution Flood Contour Map" />
+        </div>
+      `;
+      })
+      .join("");
+
+    body.innerHTML = `
+      <div class="report-header">
+        <div>
+          <h1 style="margin:0;font-size:21px;color:#0f172a;">Real Estate Flood Contour &amp; Hydrological Handover Dossier</h1>
+          <p style="margin:4px 0 0;color:#475569;">Prepared by TerraFlood GIS · Terrarium z15 DEM (~4.7m), Copernicus GLO-90, OpenStreetMap Hydrology &amp; Open-Meteo Telemetry</p>
+        </div>
+        <div style="text-align:right;font-size:12px;color:#475569;">
+          <div>Date: ${new Date().toLocaleDateString("en-IN", { dateStyle: "long" })}</div>
+          <div>Portfolio: 6 Client Real Estate Sites</div>
+        </div>
+      </div>
+
+      <h2 style="font-size:16px;margin-bottom:8px;">1. Executive Portfolio Summary Matrix</h2>
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>Site</th><th>Coordinates</th><th>Elevation</th><th>HAND Margin</th><th>Nearest Lake</th><th>Nearest Drain</th><th>Min Plinth</th><th>Risk Status</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+
+      <h2 style="font-size:16px;margin:18px 0 8px;">2. Portfolio Spatial Map</h2>
+      <img class="report-map-thumb" src="/api/maps/portfolio.png" alt="Portfolio Overview Map" />
+
+      <h2 style="font-size:16px;margin:22px 0 10px;">3. Individual High-Resolution Site Contour &amp; Flood Sheets</h2>
+      ${siteSheetsHtml}
+    `;
+  } catch (err) {
+    body.innerHTML = `<p style="color:#be123c;">Failed to compile report: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+function stepActiveSite(delta) {
+  if (!state.sites.length) return;
+  const idx = state.sites.findIndex((s) => s.id === state.activeSiteId);
+  const nextIdx = (idx + delta + state.sites.length) % state.sites.length;
+  selectSite(state.sites[nextIdx].id, true);
+}
+
+function bindUIEvents() {
+  // Portfolio fit view
+  document.getElementById("btn-portfolio-view").addEventListener("click", () => {
+    if (!map || !state.sites.length) return;
+    state.portfolioMode = true;
+    document.getElementById("btn-portfolio-view").classList.add("active");
+    const pts = state.sites.map((s) => [s.lat, s.lon]);
+    const ws = document.getElementById("workspace");
+    const leftOpen = ws && !ws.classList.contains("left-collapsed") && window.innerWidth > 780;
+    const rightOpen = ws && ws.classList.contains("right-open") && window.innerWidth > 1180;
+    map.fitBounds(pts, {
+      paddingTopLeft: [leftOpen ? 340 : 50, 75],
+      paddingBottomRight: [rightOpen ? 430 : 50, 140],
+    });
+  });
+
+  // Prev / Next / Recenter / Copy GPS
+  document.getElementById("btn-prev-site").addEventListener("click", () => stepActiveSite(-1));
+  document.getElementById("btn-next-site").addEventListener("click", () => stepActiveSite(1));
+  document.getElementById("btn-recenter-site").addEventListener("click", () => {
+    const d = state.activeDetail;
+    if (d && map) {
+      state.portfolioMode = false;
+      document.getElementById("btn-portfolio-view").classList.remove("active");
+      flyToWithRailOffset(d.lat, d.lon, 16);
+    }
+  });
+  document.getElementById("btn-copy-coords").addEventListener("click", async () => {
+    const d = state.activeDetail;
+    if (!d) return;
+    const btn = document.getElementById("btn-copy-coords");
+    const coords = `${d.lat.toFixed(6)}, ${d.lon.toFixed(6)}`;
+    try {
+      await navigator.clipboard.writeText(coords);
+      btn.textContent = "Copied ✓";
+      btn.classList.add("is-copied");
+      showToast(`Copied GPS coordinates: ${coords}`);
+      setTimeout(() => {
+        btn.textContent = "Copy GPS";
+        btn.classList.remove("is-copied");
+      }, 1800);
+    } catch {
+      showToast(`Coordinates: ${coords}`);
+    }
+  });
+
+  // Live weather sync
+  document.getElementById("btn-refresh-weather").addEventListener("click", async () => {
+    const btn = document.getElementById("btn-refresh-weather");
+    const lbl = document.getElementById("refresh-label");
+    if (lbl) lbl.textContent = "Syncing...";
+    btn.disabled = true;
+    try {
+      await apiJson("/api/weather/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      await loadPortfolio(false);
+      await selectSite(state.activeSiteId, false);
+      showToast("Live rainfall & river discharge updated.");
+    } catch (err) {
+      showToast(`Weather sync failed: ${err.message}`, true);
+    } finally {
+      if (lbl) lbl.textContent = "Sync Weather";
+      btn.disabled = false;
+    }
+  });
+
+  // Export dropdown menu
+  const exportBtn = document.getElementById("btn-export-menu");
+  const exportMenu = document.getElementById("export-menu");
+  function closeExportMenu() {
+    exportMenu.classList.remove("open");
+    exportBtn.setAttribute("aria-expanded", "false");
+  }
+  exportBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isOpen = exportMenu.classList.toggle("open");
+    exportBtn.setAttribute("aria-expanded", String(isOpen));
+  });
+  document.addEventListener("click", (e) => {
+    if (!document.getElementById("export-dropdown-wrap").contains(e.target)) {
+      closeExportMenu();
+    }
+  });
+  document.getElementById("btn-export-geojson").addEventListener("click", () => {
+    closeExportMenu();
+    window.location.href = `/api/export/sites/${state.activeSiteId}/contours.geojson?interval=${state.contourInterval}&surge=${state.surgeM}`;
+  });
+
+  // Modals (Handover Report & Quick Guide)
+  const reportModal = document.getElementById("report-modal");
+  const guideModal = document.getElementById("guide-modal");
+  const btnOpenReport = document.getElementById("btn-open-report");
+  const btnOpenGuide = document.getElementById("btn-open-guide");
+  btnOpenReport.addEventListener("click", () => openExecutiveReport(btnOpenReport));
+  document.getElementById("btn-close-report").addEventListener("click", () => closeModal(reportModal));
+  document.getElementById("btn-print-report").addEventListener("click", () => window.print());
+  reportModal.addEventListener("click", (e) => {
+    if (e.target === reportModal) closeModal(reportModal);
+  });
+
+  btnOpenGuide.addEventListener("click", () => openModal(guideModal, btnOpenGuide));
+  document.getElementById("btn-close-guide").addEventListener("click", () => closeModal(guideModal));
+  guideModal.addEventListener("click", (e) => {
+    if (e.target === guideModal) closeModal(guideModal);
+  });
+
+  // Legend popover toggle
+  const legendBtn = document.getElementById("btn-toggle-legend");
+  const legendPop = document.getElementById("legend-popover");
+  function setLegendOpen(open) {
+    legendPop.hidden = !open;
+    legendBtn.classList.toggle("active", open);
+    legendBtn.setAttribute("aria-expanded", String(open));
+  }
+  legendBtn.addEventListener("click", () => setLegendOpen(legendPop.hidden));
+  document.getElementById("btn-close-legend").addEventListener("click", () => setLegendOpen(false));
+
+  // Site search & filter chips
+  document.getElementById("site-search-input").addEventListener("input", (e) => {
+    state.siteQuery = e.target.value;
+    renderSiteCards();
+  });
+  document.querySelectorAll(".filter-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      state.siteFilter = chip.dataset.filter;
+      document.querySelectorAll(".filter-chip").forEach((c) => c.classList.toggle("active", c === chip));
+      renderSiteCards();
+    });
+  });
+
+  // Basemap & Overlay toggles
+  document.getElementById("basemap-select").addEventListener("change", (e) => applyBasemap(e.target.value));
+  document.getElementById("contour-interval-select").addEventListener("change", async (e) => {
+    state.contourInterval = parseFloat(e.target.value);
+    try {
+      await loadContoursLayer(state.activeSiteId);
+    } catch (err) {
+      showToast(`Failed to reload contours: ${err.message}`, true);
+    }
+  });
+  document.getElementById("lyr-contours").addEventListener("change", (e) => {
+    state.layers.contours = e.target.checked;
+    loadContoursLayer(state.activeSiteId);
+  });
+  document.getElementById("lyr-flood").addEventListener("change", (e) => {
+    state.layers.flood = e.target.checked;
+    loadFloodLayer(state.activeSiteId);
+  });
+  document.getElementById("lyr-water").addEventListener("change", (e) => {
+    state.layers.water = e.target.checked;
+    loadHydrologyLayer(state.activeSiteId);
+  });
+  document.getElementById("lyr-buffers").addEventListener("change", (e) => {
+    state.layers.buffers = e.target.checked;
+    if (state.activeDetail) renderBuffersAndParcel(state.activeDetail);
+  });
+  document.getElementById("lyr-parcel").addEventListener("change", (e) => {
+    state.layers.parcel = e.target.checked;
+    if (state.activeDetail) renderBuffersAndParcel(state.activeDetail);
+  });
+  document.getElementById("lyr-relief").addEventListener("change", (e) => {
+    state.layers.relief = e.target.checked;
+    if (e.target.checked) {
+      state.layers.hand = false;
+      document.getElementById("lyr-hand").checked = false;
+    }
+    if (state.activeDetail) syncRasterOverlay(state.activeDetail);
+  });
+  document.getElementById("lyr-hand").addEventListener("change", (e) => {
+    state.layers.hand = e.target.checked;
+    if (e.target.checked) {
+      state.layers.relief = false;
+      document.getElementById("lyr-relief").checked = false;
+    }
+    if (state.activeDetail) syncRasterOverlay(state.activeDetail);
+  });
+
+  // Flood simulator controls
+  document.getElementById("surge-slider").addEventListener("input", (e) => setSurgeLevel(e.target.value));
+  document.getElementById("btn-surge-down").addEventListener("click", () => setSurgeLevel(state.surgeM - 0.1));
+  document.getElementById("btn-surge-up").addEventListener("click", () => setSurgeLevel(state.surgeM + 0.1));
+  document.querySelectorAll(".preset-btn").forEach((b) => {
+    b.addEventListener("click", () => setSurgeLevel(b.dataset.surge));
+  });
+
+  // Sidebars & Drawer controls
+  const workspaceEl = document.getElementById("workspace");
+  const rightSidebarEl = document.getElementById("right-sidebar");
+
+  document.getElementById("btn-toggle-left").addEventListener("click", () => {
+    setLeftSidebarOpen(workspaceEl.classList.contains("left-collapsed"));
+  });
+  document.getElementById("btn-close-left-mobile").addEventListener("click", () => setLeftSidebarOpen(false));
+
+  document.getElementById("btn-toggle-right").addEventListener("click", () => {
+    setRightSidebarOpen(!rightSidebarEl.classList.contains("open"));
+  });
+  document.getElementById("btn-close-right").addEventListener("click", () => setRightSidebarOpen(false));
+  document.getElementById("drawer-backdrop").addEventListener("click", () => {
+    setLeftSidebarOpen(false);
+    setRightSidebarOpen(false);
+  });
+
+  // Inspector Tabs + resize/font-load indicator alignment
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchInspectorTab(btn.dataset.tab));
+  });
+  window.addEventListener("resize", () => {
+    const activeTab = document.querySelector(".tab-btn.active");
+    if (activeTab) updateTabIndicator(activeTab);
+  });
+  document.fonts?.ready.then(() => {
+    const activeTab = document.querySelector(".tab-btn.active");
+    if (activeTab) updateTabIndicator(activeTab);
+  });
+
+  // Global Keyboard Handler (Escape + Modal Tab Trap)
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Tab" && activeModalEl) {
+      const focusables = getFocusableElements(activeModalEl);
+      if (focusables.length) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+      return;
+    }
+    if (e.key === "Escape") {
+      closeExportMenu();
+      setLegendOpen(false);
+      closeModal(reportModal);
+      closeModal(guideModal);
+      if (state.drawing) stopDrawingParcel();
+    }
+  });
+
+  // Parcel Drawing & Upload
+  document.getElementById("btn-draw-parcel").addEventListener("click", startDrawingParcel);
+  document.getElementById("btn-draw-parcel-2").addEventListener("click", () => {
+    if (window.innerWidth <= 1180) setRightSidebarOpen(false);
+    startDrawingParcel();
+  });
+  document.getElementById("btn-undo-parcel-pt").addEventListener("click", undoDrawingPoint);
+  document.getElementById("btn-cancel-parcel").addEventListener("click", stopDrawingParcel);
+  document.getElementById("btn-finish-parcel").addEventListener("click", saveDrawnParcel);
+
+  document.getElementById("btn-reset-parcel").addEventListener("click", async () => {
+    const btn = document.getElementById("btn-reset-parcel");
+    btn.disabled = true;
+    try {
+      await apiJson(`/api/sites/${state.activeSiteId}/parcel`, { method: "DELETE" });
+      await loadPortfolio(false);
+      await selectSite(state.activeSiteId, false);
+      showToast("Plot reset to default survey box.");
+    } catch (err) {
+      showToast(`Could not reset plot: ${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById("parcel-file-input").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const geom = extractPolygonFromGeoJson(parsed);
+      if (!geom) {
+        throw new Error("File must contain a GeoJSON Polygon or MultiPolygon feature.");
+      }
+      await apiJson(`/api/sites/${state.activeSiteId}/parcel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ geometry: geom, label: file.name, surge_m: state.surgeM }),
+      });
+      await loadPortfolio(false);
+      await selectSite(state.activeSiteId, false);
+      showToast(`Imported plot boundary (${file.name}).`);
+    } catch (err) {
+      showToast(`GeoJSON import failed: ${err.message}`, true);
+    }
+  });
+
+  // Alert Threshold Form with accessible error summary & live clear-on-fix
+  const threshErr = document.getElementById("threshold-error");
+  const threshFieldPairs = [
+    ["cfg-watch", "err-cfg-watch"],
+    ["cfg-warning", "err-cfg-warning"],
+    ["cfg-critical", "err-cfg-critical"],
+    ["cfg-freeboard", "err-cfg-freeboard"],
+  ];
+
+  function validateThresholds(showErrors = true) {
+    const watch = parseFloat(document.getElementById("cfg-watch").value);
+    const warning = parseFloat(document.getElementById("cfg-warning").value);
+    const critical = parseFloat(document.getElementById("cfg-critical").value);
+    const freeboard = parseFloat(document.getElementById("cfg-freeboard").value);
+    const issues = [];
+
+    if (showErrors) {
+      for (const [fId, eId] of threshFieldPairs) clearFieldError(fId, eId);
+    }
+    if (Number.isNaN(watch) || watch <= 0) {
+      issues.push({ inputId: "cfg-watch", errId: "err-cfg-watch", message: "Watch rainfall must be greater than 0 mm." });
+    }
+    if (Number.isNaN(warning) || warning <= 0) {
+      issues.push({ inputId: "cfg-warning", errId: "err-cfg-warning", message: "Warning rainfall must be greater than 0 mm." });
+    } else if (!Number.isNaN(watch) && warning <= watch) {
+      issues.push({ inputId: "cfg-warning", errId: "err-cfg-warning", message: "Warning threshold must exceed Watch threshold." });
+    }
+    if (Number.isNaN(critical) || critical <= 0) {
+      issues.push({ inputId: "cfg-critical", errId: "err-cfg-critical", message: "Critical rainfall must be greater than 0 mm." });
+    } else if (!Number.isNaN(warning) && critical <= warning) {
+      issues.push({ inputId: "cfg-critical", errId: "err-cfg-critical", message: "Critical threshold must exceed Warning threshold." });
+    }
+    if (Number.isNaN(freeboard) || freeboard < 0.1) {
+      issues.push({ inputId: "cfg-freeboard", errId: "err-cfg-freeboard", message: "Minimum freeboard must be at least 0.1 m." });
+    }
+
+    if (showErrors) {
+      for (const it of issues) setFieldError(it.inputId, it.errId, it.message);
+      if (issues.length) {
+        showFormErrorSummary(threshErr, `Fix ${issues.length} alert rule error${issues.length > 1 ? "s" : ""}:`, issues);
+      } else {
+        threshErr.hidden = true;
+      }
+    }
+    return { valid: issues.length === 0, watch, warning, critical, freeboard };
+  }
+
+  for (const [fId, eId] of threshFieldPairs) {
+    document.getElementById(fId)?.addEventListener("input", () => {
+      clearFieldError(fId, eId);
+      if (!threshErr.hidden && validateThresholds(false).valid) {
+        for (const [id, err] of threshFieldPairs) clearFieldError(id, err);
+        threshErr.hidden = true;
+      }
+    });
+  }
+
+  document.getElementById("threshold-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = validateThresholds(true);
+    if (!res.valid) return;
+
+    const btn = document.getElementById("btn-save-thresholds");
+    btn.disabled = true;
+    btn.textContent = "Saving...";
+    try {
+      await apiJson(`/api/sites/${state.activeSiteId}/thresholds`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          watch_rain_24h_mm: res.watch,
+          warning_rain_24h_mm: res.warning,
+          critical_rain_24h_mm: res.critical,
+          min_safe_freeboard_m: res.freeboard,
+        }),
+      });
+      await loadPortfolio(false);
+      await selectSite(state.activeSiteId, false);
+      showToast("Alert rules saved & risk score updated.");
+    } catch (err) {
+      showFormErrorSummary(threshErr, "Could not save alert rules:", [{ message: err.message }]);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Save Alert Rules";
+    }
+  });
+
+  document.getElementById("btn-reset-thresholds").addEventListener("click", async () => {
+    threshErr.hidden = true;
+    for (const [fId, eId] of threshFieldPairs) clearFieldError(fId, eId);
+    document.getElementById("cfg-watch").value = 35;
+    document.getElementById("cfg-warning").value = 65;
+    document.getElementById("cfg-critical").value = 115;
+    document.getElementById("cfg-freeboard").value = 1.5;
+    document.getElementById("threshold-form").dispatchEvent(new Event("submit", { cancelable: true }));
+  });
+
+  // Field Inspection Form with accessible error summary & live clear-on-fix
+  const inspErr = document.getElementById("inspection-error");
+  const inspFieldPairs = [
+    ["insp-name", "err-insp-name"],
+    ["insp-level", "err-insp-level"],
+    ["insp-notes", "err-insp-notes"],
+  ];
+
+  function validateInspectionForm() {
+    const inspector = document.getElementById("insp-name").value.trim();
+    const levelRaw = document.getElementById("insp-level").value.trim();
+    const notes = document.getElementById("insp-notes").value.trim();
+    const issues = [];
+
+    for (const [fId, eId] of inspFieldPairs) clearFieldError(fId, eId);
+    if (!inspector) {
+      issues.push({ inputId: "insp-name", errId: "err-insp-name", message: "Enter the engineer or reviewer name." });
+    }
+    if (levelRaw && Number.isNaN(parseFloat(levelRaw))) {
+      issues.push({ inputId: "insp-level", errId: "err-insp-level", message: "Observed water level must be a numeric elevation." });
+    }
+    if (!notes) {
+      issues.push({ inputId: "insp-notes", errId: "err-insp-notes", message: "Enter field observation notes before logging." });
+    }
+
+    for (const it of issues) setFieldError(it.inputId, it.errId, it.message);
+    if (issues.length) {
+      showFormErrorSummary(inspErr, `Fix ${issues.length} logbook entry error${issues.length > 1 ? "s" : ""}:`, issues);
+    } else {
+      inspErr.hidden = true;
+    }
+    return { valid: issues.length === 0, inspector, levelRaw, notes };
+  }
+
+  for (const [fId, eId] of inspFieldPairs) {
+    document.getElementById(fId)?.addEventListener("input", () => {
+      clearFieldError(fId, eId);
+      if (!inspErr.hidden) {
+        const inspectorOk = Boolean(document.getElementById("insp-name").value.trim());
+        const notesOk = Boolean(document.getElementById("insp-notes").value.trim());
+        const levelVal = document.getElementById("insp-level").value.trim();
+        const levelOk = !levelVal || !Number.isNaN(parseFloat(levelVal));
+        if (inspectorOk && notesOk && levelOk) inspErr.hidden = true;
+      }
+    });
+  }
+
+  document.getElementById("inspection-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = validateInspectionForm();
+    if (!res.valid) return;
+
+    const btn = document.getElementById("btn-save-inspection");
+    btn.disabled = true;
+    btn.textContent = "Saving...";
+    try {
+      const resp = await apiJson(`/api/sites/${state.activeSiteId}/inspections`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inspector: res.inspector,
+          status: document.getElementById("insp-status").value,
+          observed_water_level_m: res.levelRaw ? parseFloat(res.levelRaw) : null,
+          notes: res.notes,
+        }),
+      });
+      document.getElementById("insp-notes").value = "";
+      document.getElementById("insp-level").value = "";
+      renderInspectionsList(resp.inspections);
+      showToast("Field visit log entry recorded.");
+    } catch (err) {
+      showFormErrorSummary(inspErr, "Could not save field entry:", [{ message: err.message }]);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Add Field Entry";
+    }
+  });
+}
+
+// Responsive default drawer posture + Boot
+window.addEventListener("DOMContentLoaded", async () => {
+  if (window.innerWidth <= 780) {
+    setLeftSidebarOpen(false);
+    setRightSidebarOpen(false);
+  } else if (window.innerWidth >= 1220) {
+    setLeftSidebarOpen(true);
+    setRightSidebarOpen(true);
+  } else {
+    setLeftSidebarOpen(true);
+    setRightSidebarOpen(false);
+  }
+
+  initMap();
+  bindUIEvents();
+  syncSurgeColorMotion(state.surgeM);
+
+  const liquidSvg = document.getElementById("liquid-glass-svg");
+  if (liquidSvg?.pauseAnimations && prefersReducedMotion()) {
+    liquidSvg.pauseAnimations();
+  }
+  window.matchMedia?.("(prefers-reduced-motion: reduce)")?.addEventListener?.("change", (ev) => {
+    if (!liquidSvg) return;
+    if (ev.matches) liquidSvg.pauseAnimations?.();
+    else liquidSvg.unpauseAnimations?.();
+  });
+  await loadPortfolio(false);
+  if (state.sites.length) {
+    await selectSite("site_1", true);
+  }
+});
