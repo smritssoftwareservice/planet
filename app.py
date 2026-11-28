@@ -65,8 +65,15 @@ def _get_site_or_404(site_id: str) -> dict[str, Any] | None:
 
 
 @app.get("/")
+@app.get("/api/index")
+@app.get("/api/index.py")
 def index() -> str:
     return render_template("index.html")
+
+
+@app.get("/api/ping")
+def ping():
+    return jsonify({"status": "ok", "service": "TerraFlood GIS", "serverless": True})
 
 
 @app.get("/api/health")
