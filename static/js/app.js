@@ -675,16 +675,16 @@ function renderDetailPanels(d) {
   document.getElementById("det-locality").textContent = `Address: ${d.locality_full}`;
 
   // Waterbody Table
-  const counts = d.proximity.counts;
-  document.getElementById("water-count-label").textContent = `${counts.waterbodies_within_2_5km} lakes · ${counts.waterways_within_2_5km} drains`;
+  const counts = d.proximity?.counts || { waterbodies_within_2_5km: 0, waterways_within_2_5km: 0 };
+  document.getElementById("water-count-label").textContent = `${counts.waterbodies_within_2_5km ?? 0} lakes · ${counts.waterways_within_2_5km ?? 0} drains`;
   const tbody = document.getElementById("waterbody-table-body");
   tbody.innerHTML = "";
   const combined = [
-    ...d.proximity.top_waterbodies.slice(0, 6),
-    ...d.proximity.top_drains.slice(0, 4),
+    ...(d.proximity?.top_waterbodies || []).slice(0, 6),
+    ...(d.proximity?.top_drains || []).slice(0, 4),
   ].sort((a, b) => a.distance_from_center_m - b.distance_from_center_m);
 
-  const defaultTarget = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody || d.proximity.nearest_drain;
+  const defaultTarget = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody || d.proximity?.nearest_drain;
   if (!state.activeWaterTarget || state.activeWaterTarget.siteId !== d.id) {
     state.activeWaterTarget = defaultTarget ? { siteId: d.id, osmId: defaultTarget.osm_id, pt: defaultTarget.closest_point } : null;
   }
@@ -908,7 +908,7 @@ function renderTelemetryTab(tel) {
   rainfallChart = new Chart(rCtx, {
     type: "bar",
     data: {
-      labels: tel.daily_series.map((d) => d.date.slice(5)),
+      labels: (tel.daily_series || []).map((d) => (d.date || "").slice(5)),
       datasets: [
         {
           label: "Past 3d Observed (mm)",
@@ -957,7 +957,7 @@ function renderTelemetryTab(tel) {
   dischargeChart = new Chart(dCtx, {
     type: "line",
     data: {
-      labels: tel.discharge_series.map((d) => d.date.slice(5)),
+      labels: (tel.discharge_series || []).map((d) => (d.date || "").slice(5)),
       datasets: [
         {
           label: "River Discharge (m³/s)",
