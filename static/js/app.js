@@ -541,8 +541,12 @@ async function selectSite(siteId, flyTo = true) {
     if (reqId !== siteRequestCounter) return;
     state.activeDetail = detail;
 
-    if (flyTo && map) {
-      flyToWithRailOffset(detail.lat, detail.lon, 16);
+    const siteObj = state.sites.find((s) => s.id === siteId);
+    const lat = Number(detail?.lat ?? siteObj?.lat);
+    const lon = Number(detail?.lon ?? siteObj?.lon);
+
+    if (flyTo && map && Number.isFinite(lat) && Number.isFinite(lon)) {
+      flyToWithRailOffset(lat, lon, 16);
     }
 
     renderDetailPanels(detail);

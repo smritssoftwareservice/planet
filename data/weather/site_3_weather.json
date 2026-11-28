@@ -1,11 +1,11 @@
 {
   "site_id": "site_3",
-  "fetched_at_utc": "2026-11-28T05:19:18Z",
+  "fetched_at_utc": "2026-11-28T06:00:55Z",
   "copernicus_elev_m": 871.0,
   "forecast": {
     "latitude": 12.970123,
     "longitude": 77.80909,
-    "generationtime_ms": 0.21779537200927734,
+    "generationtime_ms": 0.28204917907714844,
     "utc_offset_seconds": 19800,
     "timezone": "Asia/Kolkata",
     "timezone_abbreviation": "GMT+5:30",
@@ -21,14 +21,14 @@
       "wind_speed_10m": "km/h"
     },
     "current": {
-      "time": "2026-11-28T10:45",
+      "time": "2026-11-28T11:30",
       "interval": 900,
-      "temperature_2m": 25.3,
-      "relative_humidity_2m": 62,
+      "temperature_2m": 26.4,
+      "relative_humidity_2m": 58,
       "precipitation": 0.0,
       "rain": 0.0,
       "weather_code": 3,
-      "wind_speed_10m": 13.1
+      "wind_speed_10m": 13.0
     },
     "hourly_units": {
       "time": "iso8601",
@@ -1565,7 +1565,7 @@
   "flood": {
     "latitude": 12.975006,
     "longitude": 77.82501,
-    "generationtime_ms": 0.6140470504760742,
+    "generationtime_ms": 1.2116432189941406,
     "utc_offset_seconds": 0,
     "timezone": "GMT",
     "timezone_abbreviation": "GMT",

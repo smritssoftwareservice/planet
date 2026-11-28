@@ -41,6 +41,7 @@ DATA_DIR = ROOT_DIR / "data"
 MAPS_DIR = ROOT_DIR / "handover_package" / "maps"
 MANIFEST_PATH = DATA_DIR / "sites_manifest.json"
 PORTFOLIO_CACHE_PATH = DATA_DIR / "portfolio_cache.json"
+SITE_DETAILS_CACHE_PATH = DATA_DIR / "site_details_cache.json"
 
 app = Flask(
     __name__,
@@ -164,6 +165,15 @@ def get_site_detail(site_id: str) -> tuple[Response, int] | Response:
     site = _get_site_or_404(site_id)
     if not site:
         return jsonify({"error": "Site not found"}), 404
+
+    force_refresh = request.args.get("refresh") == "1"
+    if not force_refresh and SITE_DETAILS_CACHE_PATH.exists():
+        try:
+            cached_all = json.loads(SITE_DETAILS_CACHE_PATH.read_text(encoding="utf-8"))
+            if site_id in cached_all:
+                return jsonify(cached_all[site_id])
+        except Exception:
+            pass
 
     manifest = _load_manifest().get("sites", {}).get(site_id, {})
     terrain = load_site_terrain(site_id)
