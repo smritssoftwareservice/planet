@@ -1,13 +1,20 @@
 {
   "functions": {
     "api/index.py": {
-      "includeFiles": "data/**,templates/**,static/**,handover_package/**"
+      "includeFiles": "data/**,templates/**,handover_package/**"
+    },
+    "api/sites.py": {
+      "includeFiles": "data/**,templates/**,handover_package/**"
     }
   },
   "rewrites": [
     {
-      "source": "/((?!static/).*)",
-      "destination": "/api/index?__path=$1"
+      "source": "/static/:path*",
+      "destination": "/static/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
     }
   ]
 }
