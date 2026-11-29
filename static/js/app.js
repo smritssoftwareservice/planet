@@ -289,6 +289,9 @@ function switchInspectorTab(tabKey) {
       if (state.activeDetail?.telemetry) {
         renderWeatherCharts(state.activeDetail.telemetry);
       }
+      if (state.activeDetail) {
+        fetchLiveWeatherForSite(state.activeDetail, false);
+      }
     });
   } else if (tabKey === "overview") {
     requestAnimationFrame(() => {
@@ -709,6 +712,7 @@ async function selectSite(siteId, flyTo = true) {
     if (reqId !== siteRequestCounter) return;
     renderBuffersAndParcel(detail);
     syncRasterOverlay(detail);
+    fetchLiveWeatherForSite(detail, false);
   } catch (err) {
     showToast(`Could not load details for ${siteId}: ${err.message}`, true);
   }
@@ -1056,6 +1060,257 @@ function renderCrossSectionChart(cs, targetPt) {
   });
 }
 
+function wmoWeatherLabel(code) {
+  if (code === 0) return "Clear Sky";
+  if (code === 1) return "Mainly Clear";
+  if (code === 2) return "Partly Cloudy";
+  if (code === 3) return "Overcast";
+  if (code === 45 || code === 48) return "Fog";
+  if (code >= 51 && code <= 55) return "Drizzle";
+  if (code >= 61 && code <= 65) return "Rain";
+  if (code >= 71 && code <= 77) return "Snow";
+  if (code >= 80 && code <= 82) return "Rain Showers";
+  if (code >= 95 && code <= 99) return "Thunderstorm";
+  return "Clear";
+}
+
+function renderWeatherCharts(tel) {
+  if (!tel || typeof Chart === "undefined") return;
+  const noMotion = prefersReducedMotion();
+
+  // 1. 10-Day Rainfall Chart
+  const dailySeries = Array.isArray(tel.daily_series) ? tel.daily_series : [];
+  const rCtx = document.getElementById("chart-rainfall");
+  if (rCtx && dailySeries.length > 0) {
+    const maxDailyRain = Math.max(0, ...dailySeries.map((d) => d?.precip_mm || 0));
+    rCtx.setAttribute(
+      "aria-label",
+      `10-day rainfall chart: past 3 days total ${tel.hydro_metrics?.past_72h_rain_mm ?? 0} mm, next 24h ${tel.hydro_metrics?.next_24h_rain_mm ?? 0} mm, daily peak ${maxDailyRain.toFixed(1)} mm.`
+    );
+    if (rainfallChart) {
+      try { rainfallChart.destroy(); } catch {}
+      rainfallChart = null;
+    }
+    rainfallChart = new Chart(rCtx, {
+      type: "bar",
+      data: {
+        labels: dailySeries.map((d) => (d?.date || "").slice(5)),
+        datasets: [
+          {
+            label: "Past 3d Observed (mm)",
+            data: dailySeries.map((d, idx) => (idx < 3 ? (d?.precip_mm ?? 0) : null)),
+            backgroundColor: "rgba(148, 163, 184, 0.45)",
+            borderColor: "#cbd5e1",
+            borderWidth: 1.5,
+            borderRadius: 4,
+            stack: "rain",
+          },
+          {
+            label: "7d Forecast (mm)",
+            data: dailySeries.map((d, idx) => (idx >= 3 ? (d?.precip_mm ?? 0) : null)),
+            backgroundColor: "rgba(56, 189, 248, 0.85)",
+            borderColor: "#38bdf8",
+            borderWidth: 0,
+            borderRadius: 4,
+            stack: "rain",
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: noMotion ? false : { duration: 320 },
+        plugins: {
+          legend: { labels: { color: "#e2e8f0", font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${ctx.raw ?? 0} mm`,
+            },
+          },
+        },
+        scales: {
+          x: {
+            stacked: true,
+            ticks: { color: "#b9cfe6", font: { size: 10.5 } },
+            grid: { display: false },
+          },
+          y: {
+            stacked: true,
+            title: { display: true, text: "mm / day", color: "#8eaac8", font: { size: 10.5 } },
+            ticks: { color: "#b9cfe6", font: { size: 10.5 } },
+            grid: { color: "rgba(255,255,255,0.06)" },
+          },
+        },
+      },
+    });
+  }
+
+  // 2. Catchment River Discharge Chart
+  const dischargeSeries = Array.isArray(tel.discharge_series) ? tel.discharge_series : [];
+  const dCtx = document.getElementById("chart-discharge");
+  if (dCtx && dischargeSeries.length > 0) {
+    const maxDis = Math.max(0, ...dischargeSeries.map((d) => d?.discharge_m3s || 0));
+    dCtx.setAttribute(
+      "aria-label",
+      `Catchment river discharge trend: current ${tel.hydro_metrics?.river_discharge_m3s ?? 0} m³/s, peak ${maxDis.toFixed(1)} m³/s.`
+    );
+    if (dischargeChart) {
+      try { dischargeChart.destroy(); } catch {}
+      dischargeChart = null;
+    }
+    dischargeChart = new Chart(dCtx, {
+      type: "line",
+      data: {
+        labels: dischargeSeries.map((d) => (d?.date || "").slice(5)),
+        datasets: [
+          {
+            label: "River Discharge (m³/s)",
+            data: dischargeSeries.map((d) => d?.discharge_m3s ?? 0),
+            borderColor: "#14b8a6",
+            backgroundColor: "rgba(20, 184, 166, 0.16)",
+            fill: true,
+            borderWidth: 2,
+            pointRadius: 2,
+            tension: 0.3,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: noMotion ? false : { duration: 320 },
+        plugins: {
+          legend: { labels: { color: "#e2e8f0", font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `Discharge: ${ctx.raw ?? 0} m³/s`,
+            },
+          },
+        },
+        scales: {
+          x: {
+            ticks: { color: "#b9cfe6", maxTicksLimit: 7, font: { size: 10.5 } },
+            grid: { display: false },
+          },
+          y: {
+            title: { display: true, text: "m³/s", color: "#8eaac8", font: { size: 10.5 } },
+            ticks: { color: "#b9cfe6", font: { size: 10.5 } },
+            grid: { color: "rgba(255,255,255,0.06)" },
+          },
+        },
+      },
+    });
+  }
+}
+
+async function fetchLiveWeatherForSite(site, showFeedback = false) {
+  if (!site || !Number.isFinite(site.lat) || !Number.isFinite(site.lon)) return;
+  const lat = site.lat;
+  const lon = site.lon;
+
+  try {
+    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}&daily=precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&past_days=3&forecast_days=7&timezone=Asia%2FKolkata`;
+    const floodUrl = `https://flood-api.open-meteo.com/v1/flood?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}&daily=river_discharge&past_days=7&forecast_days=14`;
+
+    const [wRes, fRes] = await Promise.allSettled([
+      fetch(weatherUrl).then((r) => (r.ok ? r.json() : null)),
+      fetch(floodUrl).then((r) => (r.ok ? r.json() : null)),
+    ]);
+
+    const wData = wRes.status === "fulfilled" ? wRes.value : null;
+    const fData = fRes.status === "fulfilled" ? fRes.value : null;
+
+    if (!wData || !wData.daily || !Array.isArray(wData.daily.time)) {
+      if (showFeedback) showToast("Live weather service busy; using cached telemetry.");
+      return;
+    }
+
+    const times = wData.daily.time;
+    const precips = wData.daily.precipitation_sum || [];
+    const dailySeries = times.map((t, idx) => ({
+      date: t,
+      precip_mm: +(precips[idx] ?? 0).toFixed(1),
+    }));
+
+    const past72h = +(precips.slice(0, 3).reduce((a, b) => a + (b || 0), 0)).toFixed(1);
+    const next24h = +(precips[3] ?? 0).toFixed(1);
+
+    let dischargeSeries = [];
+    let currentDischarge = 0.2;
+    if (fData && fData.daily && Array.isArray(fData.daily.time) && Array.isArray(fData.daily.river_discharge)) {
+      dischargeSeries = fData.daily.time.slice(4, 14).map((t, idx) => ({
+        date: t,
+        discharge_m3s: +(fData.daily.river_discharge[idx + 4] ?? 0.2).toFixed(2),
+      }));
+      currentDischarge = +(fData.daily.river_discharge[7] ?? 0.2).toFixed(2);
+    } else if (Array.isArray(site.telemetry?.discharge_series) && site.telemetry.discharge_series.length > 0) {
+      dischargeSeries = site.telemetry.discharge_series;
+      currentDischarge = site.telemetry.hydro_metrics?.river_discharge_m3s ?? 0.2;
+    } else {
+      dischargeSeries = times.map((t) => ({ date: t, discharge_m3s: 0.22 }));
+    }
+
+    // Dynamic hydrological risk score based on observed + forecast rainfall and site HAND elevation
+    const rainScore = Math.min(65, (past72h / 100) * 40 + (next24h / 65) * 25);
+    const hand = Number(site.site_hand_m ?? 2.0);
+    const handPenalty = Math.max(0, (2.2 - hand) * 12);
+    const totalScore = Math.max(5, Math.min(100, Math.round(rainScore + handPenalty)));
+    const alertLevel = totalScore >= 65 ? "CRITICAL" : totalScore >= 45 ? "WARNING" : totalScore >= 28 ? "WATCH" : "NORMAL";
+
+    const tel = {
+      source_mode: "live",
+      fetched_at_utc: new Date().toISOString(),
+      current: {
+        weather_label: wmoWeatherLabel(wData.current?.weather_code ?? 0),
+        temperature_c: Math.round(wData.current?.temperature_2m ?? 25),
+        humidity_pct: Math.round(wData.current?.relative_humidity_2m ?? 50),
+      },
+      hydro_metrics: {
+        past_72h_rain_mm: past72h,
+        next_24h_rain_mm: next24h,
+        soil_moisture_0_7cm: site.telemetry?.hydro_metrics?.soil_moisture_0_7cm ?? 0.18,
+        river_discharge_m3s: currentDischarge,
+        discharge_ratio: +(currentDischarge / 0.25).toFixed(1),
+        max_hourly_intensity_mm: +(next24h / 4).toFixed(1),
+      },
+      risk: {
+        score: totalScore,
+        alert_level: alertLevel,
+        thresholds: site.telemetry?.risk?.thresholds || {
+          watch_rain_24h_mm: 35,
+          warning_rain_24h_mm: 65,
+          critical_rain_24h_mm: 100,
+          min_safe_freeboard_m: 1.5,
+        },
+      },
+      daily_series: dailySeries,
+      discharge_series: dischargeSeries,
+    };
+
+    site.telemetry = tel;
+    if (state.activeDetail && state.activeDetail.id === site.id) {
+      state.activeDetail.telemetry = tel;
+      renderTelemetryTab(tel);
+      renderWeatherCharts(tel);
+    }
+
+    const cardBadge = document.querySelector(`.site-card[data-id="${site.id}"] .badge`);
+    if (cardBadge) {
+      cardBadge.textContent = alertLevel;
+      cardBadge.className = `badge ${badgeClassForTier(alertLevel.toLowerCase())}`;
+    }
+
+    if (showFeedback) {
+      showToast(`Real-time 10-day weather synced from Open-Meteo!`);
+    }
+  } catch (err) {
+    console.warn("Live weather fetch error:", err);
+    if (showFeedback) {
+      showToast(`Weather sync fallback: ${err.message}`, true);
+    }
+  }
+}
+
 function renderTelemetryTab(tel) {
   if (!tel) return;
   const srcPill = document.getElementById("live-source-pill");
@@ -1096,102 +1351,9 @@ function renderTelemetryTab(tel) {
   if (document.getElementById("cfg-critical")) document.getElementById("cfg-critical").value = cfg.critical_rain_24h_mm ?? 100;
   if (document.getElementById("cfg-freeboard")) document.getElementById("cfg-freeboard").value = cfg.min_safe_freeboard_m ?? 1.5;
 
-  if (typeof Chart === "undefined") return;
-
-  const noMotion = prefersReducedMotion();
-  const dailySeries = Array.isArray(tel.daily_series) ? tel.daily_series : [];
-  const maxDailyRain = Math.max(0, ...dailySeries.map((d) => d?.precip_mm || 0));
-  const rCtx = document.getElementById("chart-rainfall");
-  if (rCtx && dailySeries.length) {
-    rCtx.setAttribute(
-      "aria-label",
-      `10-day rainfall chart: past 3 days total ${hydro.past_72h_rain_mm ?? 0} mm, next 24h ${hydro.next_24h_rain_mm ?? 0} mm, daily peak ${maxDailyRain.toFixed(1)} mm.`
-    );
-    if (rainfallChart) rainfallChart.destroy();
-    rainfallChart = new Chart(rCtx, {
-      type: "bar",
-      data: {
-        labels: dailySeries.map((d) => (d?.date || "").slice(5)),
-        datasets: [
-          {
-            label: "Past 3d Observed (mm)",
-            data: dailySeries.map((d, idx) => (idx < 3 ? (d?.precip_mm ?? 0) : null)),
-            backgroundColor: "rgba(148, 163, 184, 0.45)",
-            borderColor: "#cbd5e1",
-            borderWidth: 1.5,
-            borderRadius: 4,
-            stack: "rain",
-          },
-          {
-            label: "7d Forecast (mm)",
-            data: dailySeries.map((d, idx) => (idx >= 3 ? (d?.precip_mm ?? 0) : null)),
-            backgroundColor: "rgba(56, 189, 248, 0.85)",
-            borderColor: "#38bdf8",
-            borderWidth: 0,
-            borderRadius: 4,
-            stack: "rain",
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: noMotion ? false : { duration: 360 },
-        plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 11 } } } },
-        scales: {
-          x: { stacked: true, ticks: { color: "#b9cfe6", font: { size: 10.5 } }, grid: { display: false } },
-          y: {
-            stacked: true,
-            title: { display: true, text: "mm / day", color: "#8eaac8", font: { size: 10.5 } },
-            ticks: { color: "#b9cfe6", font: { size: 10.5 } },
-            grid: { color: "rgba(255,255,255,0.06)" },
-          },
-        },
-      },
-    });
-  }
-
-  const dischargeSeries = Array.isArray(tel.discharge_series) ? tel.discharge_series : [];
-  const maxDis = Math.max(0, ...dischargeSeries.map((d) => d?.discharge_m3s || 0));
-  const dCtx = document.getElementById("chart-discharge");
-  if (dCtx && dischargeSeries.length) {
-    dCtx.setAttribute(
-      "aria-label",
-      `Catchment river discharge trend: current ${hydro.river_discharge_m3s ?? 0} m³/s (${hydro.discharge_ratio ?? 1}x normal), peak ${maxDis.toFixed(1)} m³/s.`
-    );
-    if (dischargeChart) dischargeChart.destroy();
-    dischargeChart = new Chart(dCtx, {
-      type: "line",
-      data: {
-        labels: dischargeSeries.map((d) => (d?.date || "").slice(5)),
-        datasets: [
-          {
-            label: "River Discharge (m³/s)",
-            data: dischargeSeries.map((d) => d?.discharge_m3s ?? 0),
-            borderColor: "#14b8a6",
-            backgroundColor: "rgba(20, 184, 166, 0.16)",
-            fill: true,
-            borderWidth: 2,
-            pointRadius: 2,
-            tension: 0.3,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: noMotion ? false : { duration: 360 },
-        plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 11 } } } },
-        scales: {
-          x: { ticks: { color: "#b9cfe6", maxTicksLimit: 7, font: { size: 10.5 } }, grid: { display: false } },
-          y: {
-            title: { display: true, text: "m³/s", color: "#8eaac8", font: { size: 10.5 } },
-            ticks: { color: "#b9cfe6", font: { size: 10.5 } },
-            grid: { color: "rgba(255,255,255,0.06)" },
-          },
-        },
-      },
-    });
+  const weatherTab = document.getElementById("tab-weather");
+  if (weatherTab && weatherTab.classList.contains("active")) {
+    renderWeatherCharts(tel);
   }
 }
 
@@ -1316,7 +1478,14 @@ function renderHandoverTab(d) {
   }
 
   const previewImg = document.getElementById("highres-map-preview");
-  if (previewImg) previewImg.src = `/maps/${d.id}_preview.webp`;
+  if (previewImg) {
+    previewImg.src = `/maps/${d.id}_preview.webp`;
+    previewImg.onerror = () => {
+      if (!previewImg.src.endsWith(".jpg")) {
+        previewImg.src = `/maps/${d.id}_preview.jpg`;
+      }
+    };
+  }
   const mapLink = document.getElementById("highres-map-link");
   if (mapLink) mapLink.href = `/maps/${d.id}.png`;
   const mapDl = document.getElementById("highres-map-download");
@@ -1328,7 +1497,12 @@ async function loadHydrologyLayer(siteId) {
   waterGroup.clearLayers();
   if (!state.layers.water || !siteId) return;
   try {
-    const gj = await apiJson(`/api/sites/${siteId}/hydrology`);
+    let gj = null;
+    try {
+      gj = await apiJson(`/data/layers/${siteId}_hydrology.json`);
+    } catch {
+      gj = await apiJson(`/api/sites/${siteId}/hydrology`);
+    }
     if (!gj || !Array.isArray(gj.features)) return;
     L.geoJSON(gj, {
       style: (feat) => {
@@ -1352,7 +1526,12 @@ async function loadContoursLayer(siteId) {
   contourGroup.clearLayers();
   if (!state.layers.contours || !siteId) return;
   try {
-    const gj = await apiJson(`/api/sites/${siteId}/contours?interval=${state.contourInterval}&radius=1300`);
+    let gj = null;
+    try {
+      gj = await apiJson(`/data/layers/${siteId}_contours.json`);
+    } catch {
+      gj = await apiJson(`/api/sites/${siteId}/contours?interval=${state.contourInterval}&radius=1300`);
+    }
     if (!gj || !Array.isArray(gj.features)) return;
     let labelCounter = 0;
     L.geoJSON(gj, {
@@ -1391,10 +1570,19 @@ async function loadFloodLayer(siteId) {
   if (!siteId) return;
 
   let data = null;
+  const surgeStr = `${state.surgeM.toFixed(1)}`.replace(".", "_");
   try {
-    data = await apiJson(`/api/sites/${siteId}/flood?surge=${state.surgeM}&radius=1300`);
-  } catch (err) {
-    console.warn("Flood layer dynamic fetch failed:", err);
+    data = await apiJson(`/data/layers/${siteId}_flood_${surgeStr}m.json`);
+  } catch {
+    try {
+      data = await apiJson(`/data/layers/${siteId}_flood.json`);
+    } catch {
+      try {
+        data = await apiJson(`/api/sites/${siteId}/flood?surge=${state.surgeM}&radius=1300`);
+      } catch (err) {
+        console.warn("Flood layer dynamic fetch failed:", err);
+      }
+    }
   }
 
   // Fallback to activeDetail scenario matrix if dynamic fetch is unavailable or missing metadata
@@ -1440,12 +1628,12 @@ function renderBuffersAndParcel(d) {
   bufferGroup.clearLayers();
   parcelGroup.clearLayers();
 
-  if (state.layers.buffers) {
+  if (state.layers.buffers && Number.isFinite(d.lat) && Number.isFinite(d.lon)) {
     L.circle([d.lat, d.lon], { radius: 250, color: "#94a3b8", weight: 1, dashArray: "4 6", fill: false }).addTo(bufferGroup);
     L.circle([d.lat, d.lon], { radius: 500, color: "#64748b", weight: 1, dashArray: "4 8", fill: false }).addTo(bufferGroup);
 
-    const nw = d.proximity.nearest_major_lake || d.proximity.nearest_waterbody;
-    if (nw) {
+    const nw = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody;
+    if (nw && nw.closest_point && Number.isFinite(nw.closest_point.lat) && Number.isFinite(nw.closest_point.lon)) {
       L.circle([nw.closest_point.lat, nw.closest_point.lon], {
         radius: 30,
         color: "#f43f5e",
@@ -1465,13 +1653,26 @@ function renderBuffersAndParcel(d) {
         .bindTooltip("75m NGT Lake Buffer Benchmark")
         .addTo(bufferGroup);
     }
+
+    const nd = d.proximity?.nearest_drain;
+    if (nd && nd.closest_point && Number.isFinite(nd.closest_point.lat) && Number.isFinite(nd.closest_point.lon)) {
+      L.circle([nd.closest_point.lat, nd.closest_point.lon], {
+        radius: 25,
+        color: "#38bdf8",
+        weight: 1.5,
+        dashArray: "3 3",
+        fill: false,
+      })
+        .bindTooltip("25m Rajakaluve / Drain Buffer Reference")
+        .addTo(bufferGroup);
+    }
   }
 
   if (state.layers.parcel && d.parcel && d.parcel.geometry) {
     L.geoJSON(d.parcel.geometry, {
       style: { color: "#10b981", weight: 2.5, fillColor: "#10b981", fillOpacity: 0.14 },
     })
-      .bindTooltip(`${escapeHtml(d.parcel.label)} (${d.parcel_stats.area_m2} m²)`)
+      .bindTooltip(`${escapeHtml(d.parcel.label || "Plot Boundary")} (${d.parcel_stats?.area_m2 ?? "—"} m²)`)
       .addTo(parcelGroup);
   }
 }
@@ -1484,7 +1685,8 @@ function syncRasterOverlay(d) {
   }
   const mode = state.layers.hand ? "hand" : state.layers.relief ? "relief" : null;
   if (!mode || !d.overlay_bounds) return;
-  overlayRasterLayer = L.imageOverlay(`/api/sites/${d.id}/overlay/${mode}.png`, d.overlay_bounds, {
+  const overlayUrl = `/overlays/${d.id}_${mode}.png`;
+  overlayRasterLayer = L.imageOverlay(overlayUrl, d.overlay_bounds, {
     opacity: 0.72,
     interactive: false,
   }).addTo(map);
@@ -1994,10 +2196,13 @@ function bindUIEvents() {
     if (lbl) lbl.textContent = "Syncing...";
     btn.disabled = true;
     try {
-      await apiJson("/api/weather/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-      await loadPortfolio(false);
-      await selectSite(state.activeSiteId, false);
-      showToast("Live rainfall & river discharge updated.");
+      if (state.activeDetail) {
+        await fetchLiveWeatherForSite(state.activeDetail, true);
+      } else {
+        await apiJson("/api/weather/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        await loadPortfolio(false);
+        showToast("Live rainfall & river discharge updated.");
+      }
     } catch (err) {
       showToast(`Weather sync failed: ${err.message}`, true);
     } finally {
@@ -2080,42 +2285,72 @@ function bindUIEvents() {
       showToast(`Failed to reload contours: ${err.message}`, true);
     }
   });
-  document.getElementById("lyr-contours").addEventListener("change", (e) => {
-    state.layers.contours = e.target.checked;
-    loadContoursLayer(state.activeSiteId);
-  });
-  document.getElementById("lyr-flood").addEventListener("change", (e) => {
-    state.layers.flood = e.target.checked;
-    loadFloodLayer(state.activeSiteId);
-  });
-  document.getElementById("lyr-water").addEventListener("change", (e) => {
-    state.layers.water = e.target.checked;
-    loadHydrologyLayer(state.activeSiteId);
-  });
-  document.getElementById("lyr-buffers").addEventListener("change", (e) => {
-    state.layers.buffers = e.target.checked;
-    if (state.activeDetail) renderBuffersAndParcel(state.activeDetail);
-  });
-  document.getElementById("lyr-parcel").addEventListener("change", (e) => {
-    state.layers.parcel = e.target.checked;
-    if (state.activeDetail) renderBuffersAndParcel(state.activeDetail);
-  });
-  document.getElementById("lyr-relief").addEventListener("change", (e) => {
-    state.layers.relief = e.target.checked;
-    if (e.target.checked) {
-      state.layers.hand = false;
-      document.getElementById("lyr-hand").checked = false;
-    }
-    if (state.activeDetail) syncRasterOverlay(state.activeDetail);
-  });
-  document.getElementById("lyr-hand").addEventListener("change", (e) => {
-    state.layers.hand = e.target.checked;
-    if (e.target.checked) {
-      state.layers.relief = false;
-      document.getElementById("lyr-relief").checked = false;
-    }
-    if (state.activeDetail) syncRasterOverlay(state.activeDetail);
-  });
+  const lyrContours = document.getElementById("lyr-contours");
+  if (lyrContours) {
+    lyrContours.checked = Boolean(state.layers.contours);
+    lyrContours.addEventListener("change", (e) => {
+      state.layers.contours = e.target.checked;
+      loadContoursLayer(state.activeSiteId);
+    });
+  }
+  const lyrFlood = document.getElementById("lyr-flood");
+  if (lyrFlood) {
+    lyrFlood.checked = Boolean(state.layers.flood);
+    lyrFlood.addEventListener("change", (e) => {
+      state.layers.flood = e.target.checked;
+      loadFloodLayer(state.activeSiteId);
+    });
+  }
+  const lyrWater = document.getElementById("lyr-water");
+  if (lyrWater) {
+    lyrWater.checked = Boolean(state.layers.water);
+    lyrWater.addEventListener("change", (e) => {
+      state.layers.water = e.target.checked;
+      loadHydrologyLayer(state.activeSiteId);
+    });
+  }
+  const lyrBuffers = document.getElementById("lyr-buffers");
+  if (lyrBuffers) {
+    lyrBuffers.checked = Boolean(state.layers.buffers);
+    lyrBuffers.addEventListener("change", (e) => {
+      state.layers.buffers = e.target.checked;
+      if (state.activeDetail) renderBuffersAndParcel(state.activeDetail);
+    });
+  }
+  const lyrParcel = document.getElementById("lyr-parcel");
+  if (lyrParcel) {
+    lyrParcel.checked = Boolean(state.layers.parcel);
+    lyrParcel.addEventListener("change", (e) => {
+      state.layers.parcel = e.target.checked;
+      if (state.activeDetail) renderBuffersAndParcel(state.activeDetail);
+    });
+  }
+  const lyrRelief = document.getElementById("lyr-relief");
+  if (lyrRelief) {
+    lyrRelief.checked = Boolean(state.layers.relief);
+    lyrRelief.addEventListener("change", (e) => {
+      state.layers.relief = e.target.checked;
+      if (e.target.checked) {
+        state.layers.hand = false;
+        const h = document.getElementById("lyr-hand");
+        if (h) h.checked = false;
+      }
+      if (state.activeDetail) syncRasterOverlay(state.activeDetail);
+    });
+  }
+  const lyrHand = document.getElementById("lyr-hand");
+  if (lyrHand) {
+    lyrHand.checked = Boolean(state.layers.hand);
+    lyrHand.addEventListener("change", (e) => {
+      state.layers.hand = e.target.checked;
+      if (e.target.checked) {
+        state.layers.relief = false;
+        const r = document.getElementById("lyr-relief");
+        if (r) r.checked = false;
+      }
+      if (state.activeDetail) syncRasterOverlay(state.activeDetail);
+    });
+  }
 
   // Flood simulator controls
   document.getElementById("surge-slider").addEventListener("input", (e) => setSurgeLevel(e.target.value));

@@ -10,6 +10,18 @@
       "destination": "/maps/$1"
     },
     {
+      "source": "/api/sites/(site_[1-6])/overlay/(hand|relief).png",
+      "destination": "/overlays/$1_$2.png"
+    },
+    {
+      "source": "/api/sites/(site_[1-6])/hydrology",
+      "destination": "/data/layers/$1_hydrology.json"
+    },
+    {
+      "source": "/api/sites/(site_[1-6])/contours",
+      "destination": "/data/layers/$1_contours.json"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index?__api_path=$1"
     }

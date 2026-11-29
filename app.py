@@ -245,6 +245,9 @@ def get_contours(site_id: str) -> tuple[Response, int] | Response:
         return jsonify({"error": "Site not found"}), 404
     interval = max(0.25, min(5.0, float(request.args.get("interval", 1.0))))
     radius = max(300.0, min(1800.0, float(request.args.get("radius", 1300.0))))
+    cached_file = DATA_DIR / "layers" / f"{site_id}_contours.json"
+    if abs(interval - 1.0) < 0.01 and abs(radius - 1300.0) < 1.0 and cached_file.exists():
+        return Response(cached_file.read_bytes(), mimetype="application/json")
     return jsonify(generate_elevation_contours(site_id, interval_m=interval, radius_m=radius))
 
 
@@ -254,6 +257,10 @@ def get_flood_simulation(site_id: str) -> tuple[Response, int] | Response:
         return jsonify({"error": "Site not found"}), 404
     surge = max(0.0, min(8.0, float(request.args.get("surge", 1.5))))
     radius = max(300.0, min(1800.0, float(request.args.get("radius", 1300.0))))
+    surge_str = f"{surge:.1f}".replace(".", "_")
+    cached_file = DATA_DIR / "layers" / f"{site_id}_flood_{surge_str}m.json"
+    if abs(radius - 1300.0) < 1.0 and cached_file.exists():
+        return Response(cached_file.read_bytes(), mimetype="application/json")
     parcel = get_parcel(site_id)["geometry"]
     return jsonify(simulate_flood_contours(site_id, surge_m=surge, radius_m=radius, parcel_geometry=parcel))
 
@@ -262,6 +269,9 @@ def get_flood_simulation(site_id: str) -> tuple[Response, int] | Response:
 def get_hydrology(site_id: str) -> tuple[Response, int] | Response:
     if not _get_site_or_404(site_id):
         return jsonify({"error": "Site not found"}), 404
+    cached_file = DATA_DIR / "layers" / f"{site_id}_hydrology.json"
+    if cached_file.exists():
+        return Response(cached_file.read_bytes(), mimetype="application/json")
     terrain = load_site_terrain(site_id)
     return jsonify(terrain["hydro"])
 
@@ -270,6 +280,9 @@ def get_hydrology(site_id: str) -> tuple[Response, int] | Response:
 def get_overlay_png(site_id: str, mode: str) -> tuple[Response, int] | Response:
     if not _get_site_or_404(site_id) or mode not in ("relief", "hand"):
         return jsonify({"error": "Invalid site or overlay mode"}), 404
+    cached_png = DATA_DIR / "rasters" / f"{site_id}_{mode}.png"
+    if cached_png.exists():
+        return Response(cached_png.read_bytes(), mimetype="image/png")
     png_bytes, _ = render_overlay_png(site_id, mode=mode)
     return Response(png_bytes, mimetype="image/png")
 
