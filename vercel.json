@@ -6,6 +6,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/maps/(.*)",
+      "destination": "/maps/$1"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index?__api_path=$1"
     }

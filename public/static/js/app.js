@@ -281,6 +281,25 @@ function switchInspectorTab(tabKey) {
     p.classList.toggle("active", p.id === `tab-${tabKey}`);
   });
   updateTabIndicator(activeBtn);
+
+  if (tabKey === "weather") {
+    requestAnimationFrame(() => {
+      if (rainfallChart) rainfallChart.resize();
+      if (dischargeChart) dischargeChart.resize();
+      if (state.activeDetail?.telemetry) {
+        renderWeatherCharts(state.activeDetail.telemetry);
+      }
+    });
+  } else if (tabKey === "overview") {
+    requestAnimationFrame(() => {
+      if (crossSectionChart) crossSectionChart.resize();
+      if (state.activeDetail?.cross_section) {
+        const defaultTarget = state.activeDetail.proximity?.nearest_major_lake || state.activeDetail.proximity?.nearest_waterbody || state.activeDetail.proximity?.nearest_drain;
+        const pt = state.activeWaterTarget?.pt || (defaultTarget ? defaultTarget.closest_point : null);
+        renderCrossSectionChart(state.activeDetail.cross_section, pt);
+      }
+    });
+  }
 }
 
 function updateTabIndicator(btn) {
@@ -781,7 +800,7 @@ function renderDetailPanels(d) {
   if (drawerTitle) drawerTitle.textContent = d.short_name || "";
 
   // Export links for active site
-  const mapDownloadUrl = `/api/maps/${d.id}.png?download=1`;
+  const mapDownloadUrl = `/maps/${d.id}.png`;
   document.getElementById("menu-download-site-map")?.setAttribute("href", mapDownloadUrl);
 
   // Verdict & Terrain Tab
@@ -875,8 +894,9 @@ function renderDetailPanels(d) {
     }
   }
 
-  // Scenario Matrix Table
+  // Scenario Matrix Table & Instant Flood Readouts
   renderScenarioTable(d);
+  updateInstantFloodMetrics(state.surgeM);
 
   // Cross-section Chart
   if (d.cross_section && Array.isArray(d.cross_section.points) && d.cross_section.points.length > 0) {
@@ -1295,9 +1315,12 @@ function renderHandoverTab(d) {
     box.appendChild(row);
   }
 
-  document.getElementById("highres-map-preview").src = `/api/maps/${d.id}.png?t=${Date.now()}`;
-  document.getElementById("highres-map-link").href = `/api/maps/${d.id}.png`;
-  document.getElementById("highres-map-download").href = `/api/maps/${d.id}.png?download=1`;
+  const previewImg = document.getElementById("highres-map-preview");
+  if (previewImg) previewImg.src = `/maps/${d.id}_preview.webp`;
+  const mapLink = document.getElementById("highres-map-link");
+  if (mapLink) mapLink.href = `/maps/${d.id}.png`;
+  const mapDl = document.getElementById("highres-map-download");
+  if (mapDl) mapDl.href = `/maps/${d.id}.png`;
 }
 
 async function loadHydrologyLayer(siteId) {
@@ -1490,6 +1513,56 @@ function syncSurgeColorMotion(surgeM) {
   root.setProperty("--surge-bg", bg);
 }
 
+function updateInstantFloodMetrics(surgeM) {
+  const d = state.activeDetail;
+  if (!d) return;
+  const hand = Number(d.site_hand_m ?? 2.0);
+  const siteDepth = Math.max(0, +(surgeM - hand).toFixed(2));
+
+  // Interpolate parcel and 500m inundation percentages from scenario_matrix
+  const scList = (d.scenario_matrix || []).slice().sort((a, b) => a.surge_m - b.surge_m);
+  let parcelPct = 0;
+  let pct500m = 0;
+
+  if (scList.length > 0) {
+    if (surgeM <= scList[0].surge_m) {
+      parcelPct = scList[0].parcel_pct_inundated ?? 0;
+      pct500m = scList[0].pct_inundated_500m ?? 0;
+    } else if (surgeM >= scList[scList.length - 1].surge_m) {
+      parcelPct = scList[scList.length - 1].parcel_pct_inundated ?? 0;
+      pct500m = scList[scList.length - 1].pct_inundated_500m ?? 0;
+    } else {
+      for (let i = 0; i < scList.length - 1; i++) {
+        const s0 = scList[i];
+        const s1 = scList[i + 1];
+        if (surgeM >= s0.surge_m && surgeM <= s1.surge_m) {
+          const t = (s1.surge_m - s0.surge_m) > 0.001 ? (surgeM - s0.surge_m) / (s1.surge_m - s0.surge_m) : 0;
+          parcelPct = +( (s0.parcel_pct_inundated ?? 0) + t * ((s1.parcel_pct_inundated ?? 0) - (s0.parcel_pct_inundated ?? 0)) ).toFixed(1);
+          pct500m = +( (s0.pct_inundated_500m ?? 0) + t * ((s1.pct_inundated_500m ?? 0) - (s0.pct_inundated_500m ?? 0)) ).toFixed(1);
+          break;
+        }
+      }
+    }
+  }
+
+  const depthEl = document.getElementById("sim-site-depth");
+  if (depthEl) {
+    depthEl.textContent = `${siteDepth.toFixed(2)} m`;
+    depthEl.style.color = siteDepth > 0 ? "#fecdd3" : "#86efac";
+  }
+
+  const plotEl = document.getElementById("sim-parcel-pct");
+  if (plotEl) {
+    plotEl.textContent = `${parcelPct.toFixed(1)}%`;
+    plotEl.style.color = parcelPct > 15 ? "#fecdd3" : parcelPct > 0 ? "#fde68a" : "#86efac";
+  }
+
+  const sim500El = document.getElementById("sim-500m-pct");
+  if (sim500El) {
+    sim500El.textContent = `${pct500m.toFixed(1)}%`;
+  }
+}
+
 function setSurgeLevel(val) {
   state.surgeM = Math.max(0, Math.min(5, Number(parseFloat(val).toFixed(1))));
   document.getElementById("surge-slider").value = state.surgeM;
@@ -1513,6 +1586,7 @@ function setSurgeLevel(val) {
   });
   if (state.activeDetail) {
     renderScenarioTable(state.activeDetail);
+    updateInstantFloodMetrics(state.surgeM);
   }
 
   clearTimeout(floodDebounceTimer);
@@ -1529,7 +1603,7 @@ function setSurgeLevel(val) {
     } catch (err) {
       console.warn("Flood simulation non-fatal:", err);
     }
-  }, 110);
+  }, 180);
 }
 
 // Custom Plot Boundary Drawing with Undo & Step Status
