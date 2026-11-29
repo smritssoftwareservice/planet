@@ -1303,81 +1303,111 @@ function renderHandoverTab(d) {
 async function loadHydrologyLayer(siteId) {
   if (!waterGroup) return;
   waterGroup.clearLayers();
-  if (!state.layers.water) return;
-  const gj = await apiJson(`/api/sites/${siteId}/hydrology`);
-  L.geoJSON(gj, {
-    style: (feat) => {
-      if (feat.properties.category === "waterbody") {
-        return { color: "#0284c7", weight: 1.5, fillColor: "#0ea5e9", fillOpacity: 0.35 };
-      }
-      return { color: "#38bdf8", weight: 2.2, opacity: 0.85 };
-    },
-    onEachFeature: (feat, layer) => {
-      const p = feat.properties;
-      layer.bindTooltip(`<strong>${escapeHtml(p.name)}</strong><br/>Type: ${escapeHtml(p.kind)}`, { sticky: true });
-    },
-  }).addTo(waterGroup);
+  if (!state.layers.water || !siteId) return;
+  try {
+    const gj = await apiJson(`/api/sites/${siteId}/hydrology`);
+    if (!gj || !Array.isArray(gj.features)) return;
+    L.geoJSON(gj, {
+      style: (feat) => {
+        if (feat.properties?.category === "waterbody") {
+          return { color: "#0284c7", weight: 1.5, fillColor: "#0ea5e9", fillOpacity: 0.35 };
+        }
+        return { color: "#38bdf8", weight: 2.2, opacity: 0.85 };
+      },
+      onEachFeature: (feat, layer) => {
+        const p = feat.properties || {};
+        layer.bindTooltip(`<strong>${escapeHtml(p.name || "Water")}</strong><br/>Type: ${escapeHtml(p.kind || "Drain")}`, { sticky: true });
+      },
+    }).addTo(waterGroup);
+  } catch (err) {
+    console.warn("Hydrology layer load error:", err);
+  }
 }
 
 async function loadContoursLayer(siteId) {
   if (!contourGroup) return;
   contourGroup.clearLayers();
-  if (!state.layers.contours) return;
-  const gj = await apiJson(`/api/sites/${siteId}/contours?interval=${state.contourInterval}&radius=1300`);
-  let labelCounter = 0;
-  L.geoJSON(gj, {
-    style: (feat) => {
-      const major = feat.properties.is_major;
-      return {
-        color: major ? "#f59e0b" : "#fde68a",
-        weight: major ? 1.6 : 0.75,
-        opacity: major ? 0.85 : 0.42,
-      };
-    },
-    onEachFeature: (feat, layer) => {
-      const p = feat.properties;
-      layer.bindTooltip(`Contour: ${p.elevation_m} m ASL`, { sticky: true });
-      if (p.is_major && labelCounter % 3 === 0) {
-        const coords = feat.geometry.coordinates;
-        if (coords && coords.length > 6) {
-          const mid = coords[Math.floor(coords.length / 2)];
-          L.tooltip({ permanent: true, direction: "center", className: "contour-label" })
-            .setLatLng([mid[1], mid[0]])
-            .setContent(`${escapeHtml(p.label)}`)
-            .addTo(contourGroup);
+  if (!state.layers.contours || !siteId) return;
+  try {
+    const gj = await apiJson(`/api/sites/${siteId}/contours?interval=${state.contourInterval}&radius=1300`);
+    if (!gj || !Array.isArray(gj.features)) return;
+    let labelCounter = 0;
+    L.geoJSON(gj, {
+      style: (feat) => {
+        const major = feat.properties?.is_major;
+        return {
+          color: major ? "#f59e0b" : "#fde68a",
+          weight: major ? 1.6 : 0.75,
+          opacity: major ? 0.85 : 0.42,
+        };
+      },
+      onEachFeature: (feat, layer) => {
+        const p = feat.properties || {};
+        layer.bindTooltip(`Contour: ${p.elevation_m ?? "—"} m ASL`, { sticky: true });
+        if (p.is_major && labelCounter % 3 === 0) {
+          const coords = feat.geometry?.coordinates;
+          if (coords && coords.length > 6) {
+            const mid = coords[Math.floor(coords.length / 2)];
+            L.tooltip({ permanent: true, direction: "center", className: "contour-label" })
+              .setLatLng([mid[1], mid[0]])
+              .setContent(`${escapeHtml(p.label || "")}`)
+              .addTo(contourGroup);
+          }
         }
-      }
-      labelCounter++;
-    },
-  }).addTo(contourGroup);
+        labelCounter++;
+      },
+    }).addTo(contourGroup);
+  } catch (err) {
+    console.warn("Contours layer load error:", err);
+  }
 }
 
 async function loadFloodLayer(siteId) {
   if (!floodGroup) return;
   floodGroup.clearLayers();
-  const data = await apiJson(`/api/sites/${siteId}/flood?surge=${state.surgeM}&radius=1300`);
-  const m = data.metadata;
+  if (!siteId) return;
+
+  let data = null;
+  try {
+    data = await apiJson(`/api/sites/${siteId}/flood?surge=${state.surgeM}&radius=1300`);
+  } catch (err) {
+    console.warn("Flood layer dynamic fetch failed:", err);
+  }
+
+  // Fallback to activeDetail scenario matrix if dynamic fetch is unavailable or missing metadata
+  const activeSc = (state.activeDetail?.scenario_matrix || []).find((s) => Math.abs(s.surge_m - state.surgeM) < 0.1) || {};
+  const m = data?.metadata || {
+    site_depth_m: activeSc.site_depth_m ?? 0,
+    parcel_stats: { pct_inundated_at_surge: activeSc.parcel_pct_inundated ?? 0 },
+    pct_inundated_500m: activeSc.pct_inundated_500m ?? 0,
+  };
+
   const depthEl = document.getElementById("sim-site-depth");
-  animateNumber(depthEl, m.site_depth_m, " m", 2);
-  depthEl.style.color = m.site_depth_m > 0 ? "#fecdd3" : "#86efac";
+  if (depthEl) {
+    animateNumber(depthEl, m.site_depth_m ?? 0, " m", 2);
+    depthEl.style.color = (m.site_depth_m ?? 0) > 0 ? "#fecdd3" : "#86efac";
+  }
 
-  const plotPct = m.parcel_stats ? m.parcel_stats.pct_inundated_at_surge : 0;
+  const plotPct = m.parcel_stats ? (m.parcel_stats.pct_inundated_at_surge ?? 0) : (activeSc.parcel_pct_inundated ?? 0);
   const plotEl = document.getElementById("sim-parcel-pct");
-  animateNumber(plotEl, plotPct, "%", 1);
-  plotEl.style.color = plotPct > 15 ? "#fecdd3" : plotPct > 0 ? "#fde68a" : "#86efac";
+  if (plotEl) {
+    animateNumber(plotEl, plotPct, "%", 1);
+    plotEl.style.color = plotPct > 15 ? "#fecdd3" : plotPct > 0 ? "#fde68a" : "#86efac";
+  }
 
-  animateNumber(document.getElementById("sim-500m-pct"), m.pct_inundated_500m, "%", 1);
+  const sim500El = document.getElementById("sim-500m-pct");
+  if (sim500El) animateNumber(sim500El, m.pct_inundated_500m ?? 0, "%", 1);
   updateMapA11ySummary(m);
 
-  if (!state.layers.flood) return;
+  if (!state.layers.flood || !data || !Array.isArray(data.features)) return;
   L.geoJSON(data, {
     style: (feat) => ({
       stroke: false,
-      fillColor: feat.properties.color,
-      fillOpacity: feat.properties.opacity,
+      fillColor: feat.properties?.color || "#38bdf8",
+      fillOpacity: feat.properties?.opacity || 0.45,
     }),
     onEachFeature: (feat, layer) => {
-      layer.bindTooltip(`Flood Depth: ${escapeHtml(feat.properties.label)}`, { sticky: true });
+      layer.bindTooltip(`Flood Depth: ${escapeHtml(feat.properties?.label || "Flooded")}`, { sticky: true });
     },
   }).addTo(floodGroup);
 }
@@ -1488,14 +1518,16 @@ function setSurgeLevel(val) {
   clearTimeout(floodDebounceTimer);
   floodDebounceTimer = setTimeout(async () => {
     try {
-      await loadFloodLayer(state.activeSiteId);
-      if (state.activeDetail && state.activeDetail.cross_section) {
+      if (state.activeSiteId) {
+        await loadFloodLayer(state.activeSiteId);
+      }
+      if (state.activeDetail && state.activeDetail.cross_section && Array.isArray(state.activeDetail.cross_section.points) && state.activeDetail.cross_section.points.length > 0) {
         const pt = state.activeWaterTarget?.pt;
-        const wb = state.activeDetail.proximity.nearest_major_lake || state.activeDetail.proximity.nearest_waterbody;
+        const wb = state.activeDetail.proximity?.nearest_major_lake || state.activeDetail.proximity?.nearest_waterbody;
         renderCrossSectionChart(state.activeDetail.cross_section, pt || (wb ? wb.closest_point : null));
       }
     } catch (err) {
-      showToast(`Flood simulation failed: ${err.message}`, true);
+      console.warn("Flood simulation non-fatal:", err);
     }
   }, 110);
 }
