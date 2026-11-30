@@ -8,8 +8,12 @@ env/
 venv/
 ENV/
 .vercel
+maps/
+overlays/
 .idea/
 .vscode/
 *.log
 
 .vercel
+maps/
+overlays/

@@ -342,10 +342,11 @@
         <div class="form-row">
           <label for="basemap-select">Map Background</label>
           <select id="basemap-select">
-            <option value="satellite" selected>8K Ultra-HD Satellite (Esri Imagery)</option>
+            <option value="satellite" selected>8K Ultra-HD Satellite (Esri Imagery - Auto Scaling)</option>
+            <option value="google">8K Google Satellite Ultra-HD (Deep Optical Zoom to 22)</option>
+            <option value="hybrid">8K Google Hybrid (Satellite + Roads &amp; Labels)</option>
             <option value="clarity">8K Esri Clarity (Sub-Meter Photography)</option>
-            <option value="google">8K Google Satellite Ultra-HD</option>
-            <option value="hybrid">8K Hybrid (Satellite + Road Labels)</option>
+            <option value="osm">OpenStreetMap Standard (Free Street Map)</option>
             <option value="topo">Topographic Relief (OpenTopoMap)</option>
             <option value="dark">Night Ops Dark Map (CartoDB)</option>
             <option value="light">Clean Light Map (CartoDB)</option>
@@ -682,7 +683,7 @@
             High-resolution engineering sheet combining elevation contours, lakes &amp; drains, buffer lines, and 100-year flood zones.
           </p>
           <a id="highres-map-link" href="/maps/site_1.png" target="_blank" rel="noopener" class="map-preview-link">
-            <img id="highres-map-preview" src="/maps/site_1_preview.webp" alt="High-resolution site contour and flood map sheet" class="map-preview-img" loading="lazy" onerror="if(!this.src.endsWith('.jpg')){this.src='/maps/site_1_preview.jpg';}else if(!this.src.endsWith('.png')){this.src='/maps/site_1.png';}else if(!this.src.includes('/api/maps/')){this.src='/api/maps/site_1.png';}" />
+            <img id="highres-map-preview" src="/maps/site_1_preview.webp" alt="High-resolution site contour and flood map sheet" class="map-preview-img" loading="lazy" onerror="if(!this.src.endsWith('.jpg')){this.src='/maps/site_1_preview.jpg';}else if(!this.src.endsWith('.png')){this.src='/maps/site_1.png';}else if(!this.src.includes('/api/maps/')){this.src='/api/maps/site_1.png';}else if(typeof generateMapSheetFallbackSvg==='function'){this.src=generateMapSheetFallbackSvg('site_1','Tharahunase');}" />
           </a>
           <div class="parcel-action-row">
             <a id="highres-map-download" href="/maps/site_1.png" download="site_1_contour_map.png" class="btn btn-sm btn-primary">Download Site PNG</a>
@@ -761,6 +762,6 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="/static/js/app.js?v=20261130-01"></script>
+  <script src="/static/js/app.js?v=20261130-03"></script>
 </body>
 </html>

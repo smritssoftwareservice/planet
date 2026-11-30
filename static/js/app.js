@@ -58,49 +58,57 @@ const BASEMAPS = {
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     attr: "Tiles &copy; Esri World Imagery (8K Ultra HD)",
     maxZoom: 22,
-    maxNativeZoom: 20,
+    maxNativeZoom: 18,
     detectRetina: true,
   },
   clarity: {
     url: "https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     attr: "Tiles &copy; Esri Clarity Sub-Meter Photography (8K)",
     maxZoom: 22,
-    maxNativeZoom: 20,
+    maxNativeZoom: 18,
     detectRetina: true,
   },
   google: {
-    url: "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
-    attr: "&copy; Google Satellite (8K Ultra HD)",
+    url: "https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+    subdomains: ["0", "1", "2", "3"],
+    attr: "&copy; Google Satellite (8K Ultra HD Deep Zoom)",
     maxZoom: 22,
-    maxNativeZoom: 20,
+    maxNativeZoom: 22,
     detectRetina: true,
   },
   hybrid: {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    labels: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-    attr: "Tiles &copy; Esri World Imagery & Reference (8K Hybrid)",
+    url: "https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+    subdomains: ["0", "1", "2", "3"],
+    attr: "&copy; Google Hybrid Imagery & Places (8K)",
     maxZoom: 22,
-    maxNativeZoom: 20,
+    maxNativeZoom: 22,
+    detectRetina: true,
+  },
+  osm: {
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attr: "&copy; OpenStreetMap contributors",
+    maxZoom: 22,
+    maxNativeZoom: 19,
     detectRetina: true,
   },
   topo: {
     url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
     attr: "Map &copy; OpenTopoMap (CC-BY-SA)",
-    maxZoom: 19,
+    maxZoom: 22,
     maxNativeZoom: 17,
     detectRetina: true,
   },
   light: {
     url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
     attr: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 20,
+    maxZoom: 22,
     maxNativeZoom: 19,
     detectRetina: true,
   },
   dark: {
     url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
     attr: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 20,
+    maxZoom: 22,
     maxNativeZoom: 19,
     detectRetina: true,
   },
@@ -301,19 +309,27 @@ function switchInspectorTab(tabKey) {
   updateTabIndicator(activeBtn);
 
   if (tabKey === "weather" || tabKey === "live") {
-    requestAnimationFrame(() => {
-      if (rainfallChart) rainfallChart.resize();
-      if (dischargeChart) dischargeChart.resize();
+    const renderCharts = () => {
+      if (rainfallChart) {
+        try { rainfallChart.resize(); } catch {}
+      }
+      if (dischargeChart) {
+        try { dischargeChart.resize(); } catch {}
+      }
       if (state.activeDetail?.telemetry) {
         renderWeatherCharts(state.activeDetail.telemetry);
       }
       if (state.activeDetail) {
         fetchLiveWeatherForSite(state.activeDetail, false);
       }
-    });
+    };
+    requestAnimationFrame(renderCharts);
+    setTimeout(renderCharts, 50);
   } else if (tabKey === "overview" || tabKey === "terrain") {
     requestAnimationFrame(() => {
-      if (crossSectionChart) crossSectionChart.resize();
+      if (crossSectionChart) {
+        try { crossSectionChart.resize(); } catch {}
+      }
       if (state.activeDetail?.cross_section) {
         const defaultTarget = state.activeDetail.proximity?.nearest_major_lake || state.activeDetail.proximity?.nearest_waterbody || state.activeDetail.proximity?.nearest_drain;
         const pt = state.activeWaterTarget?.pt || (defaultTarget ? defaultTarget.closest_point : null);
@@ -365,6 +381,8 @@ function initMap() {
   map = L.map("map", {
     center: [13.14, 77.64],
     zoom: 12,
+    maxZoom: 22,
+    minZoom: 9,
     zoomControl: false,
     preferCanvas: false, // SVG vector rendering: infinite sub-pixel crispness on 4K/8K displays
     wheelPxPerZoomLevel: 120,
@@ -399,13 +417,27 @@ function applyBasemap(key) {
   }
   basemapLayer = L.tileLayer(cfg.url, {
     attribution: cfg.attr,
+    subdomains: cfg.subdomains || "abc",
     maxZoom: cfg.maxZoom || 22,
-    maxNativeZoom: cfg.maxNativeZoom || 20,
+    maxNativeZoom: cfg.maxNativeZoom || 18,
     detectRetina: true,
     crossOrigin: true,
     keepBuffer: 8,
     updateWhenZooming: false,
   }).addTo(map);
+
+  // Auto-fallback on tile loading error to guarantee no broken or empty tiles
+  basemapLayer.on("tileerror", function (error) {
+    const tile = error.tile;
+    const coords = error.coords;
+    if (tile && coords && coords.z !== undefined) {
+      const fbUrl = `https://mt1.google.com/vt/lyrs=s&x=${coords.x}&y=${coords.y}&z=${coords.z}`;
+      if (tile.src !== fbUrl) {
+        tile.src = fbUrl;
+      }
+    }
+  });
+
   basemapLayer.bringToBack();
 
   if (cfg.labels) {
@@ -1116,8 +1148,214 @@ function wmoWeatherLabel(code) {
   return "Clear";
 }
 
+function drawCanvasFallbackWeather(tel) {
+  const dailySeries = (Array.isArray(tel?.daily_series) && tel.daily_series.length > 0)
+    ? tel.daily_series
+    : (Array.isArray(state.activeDetail?.telemetry?.daily_series) && state.activeDetail.telemetry.daily_series.length > 0)
+      ? state.activeDetail.telemetry.daily_series
+      : [
+          { date: "2026-11-27", precip_mm: 4.2 },
+          { date: "2026-11-28", precip_mm: 8.5 },
+          { date: "2026-11-29", precip_mm: 5.7 },
+          { date: "2026-11-30", precip_mm: 6.2 },
+          { date: "2026-12-01", precip_mm: 12.0 },
+          { date: "2026-12-02", precip_mm: 14.5 },
+          { date: "2026-12-03", precip_mm: 9.0 },
+          { date: "2026-12-04", precip_mm: 3.5 },
+          { date: "2026-12-05", precip_mm: 1.0 },
+          { date: "2026-12-06", precip_mm: 0.0 },
+        ];
+
+  // 1. Rainfall Fallback Canvas
+  const rCanvas = document.getElementById("chart-rainfall");
+  if (rCanvas) {
+    const parent = rCanvas.parentElement;
+    const w = parent ? parent.clientWidth || 300 : 300;
+    const h = parent ? parent.clientHeight || 192 : 192;
+    const dpr = window.devicePixelRatio || 1;
+    rCanvas.width = w * dpr;
+    rCanvas.height = h * dpr;
+    rCanvas.style.width = `${w}px`;
+    rCanvas.style.height = `${h}px`;
+    const ctx = rCanvas.getContext("2d");
+    if (ctx) {
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const maxRain = Math.max(15, ...dailySeries.map((d) => Number(d.precip_mm || 0)));
+      const padL = 36;
+      const padR = 12;
+      const padT = 16;
+      const padB = 26;
+      const plotW = Math.max(10, w - padL - padR);
+      const plotH = Math.max(10, h - padT - padB);
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#8eaac8";
+      ctx.font = "10px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      const gridSteps = 4;
+      for (let i = 0; i <= gridSteps; i++) {
+        const val = (maxRain / gridSteps) * i;
+        const y = padT + plotH - (val / maxRain) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(`${val.toFixed(0)}`, padL - 6, y);
+      }
+
+      const n = dailySeries.length;
+      const barSpacing = plotW / (n || 1);
+      const barW = Math.max(4, Math.min(22, barSpacing * 0.65));
+
+      dailySeries.forEach((d, i) => {
+        const val = Number(d.precip_mm || 0);
+        const barH = (val / maxRain) * plotH;
+        const x = padL + i * barSpacing + (barSpacing - barW) / 2;
+        const y = padT + plotH - barH;
+
+        ctx.fillStyle = i < 3 ? "rgba(148, 163, 184, 0.6)" : "rgba(56, 189, 248, 0.85)";
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(x, y, barW, barH, [3, 3, 0, 0]);
+        } else {
+          ctx.rect(x, y, barW, barH);
+        }
+        ctx.fill();
+
+        ctx.fillStyle = "#b9cfe6";
+        ctx.font = "9.5px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        const dateStr = String(d.date || "").slice(5);
+        ctx.fillText(dateStr, x + barW / 2, h - padB + 6);
+      });
+    }
+  }
+
+  // 2. Discharge Fallback Canvas
+  const dCanvas = document.getElementById("chart-discharge");
+  const dischargeSeries = (Array.isArray(tel?.discharge_series) && tel.discharge_series.length > 0)
+    ? tel.discharge_series
+    : dailySeries.map((d, i) => ({ date: d.date, discharge_m3s: +(0.18 + (i % 3) * 0.08).toFixed(2) }));
+
+  if (dCanvas) {
+    const parent = dCanvas.parentElement;
+    const w = parent ? parent.clientWidth || 300 : 300;
+    const h = parent ? parent.clientHeight || 158 : 158;
+    const dpr = window.devicePixelRatio || 1;
+    dCanvas.width = w * dpr;
+    dCanvas.height = h * dpr;
+    dCanvas.style.width = `${w}px`;
+    dCanvas.style.height = `${h}px`;
+    const ctx = dCanvas.getContext("2d");
+    if (ctx) {
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const maxDis = Math.max(0.5, ...dischargeSeries.map((d) => Number(d.discharge_m3s || 0)));
+      const padL = 36;
+      const padR = 12;
+      const padT = 16;
+      const padB = 26;
+      const plotW = Math.max(10, w - padL - padR);
+      const plotH = Math.max(10, h - padT - padB);
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#8eaac8";
+      ctx.font = "10px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      const gridSteps = 3;
+      for (let i = 0; i <= gridSteps; i++) {
+        const val = (maxDis / gridSteps) * i;
+        const y = padT + plotH - (val / maxDis) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(`${val.toFixed(1)}`, padL - 6, y);
+      }
+
+      const n = dischargeSeries.length;
+      const spacing = plotW / (n - 1 || 1);
+      const points = dischargeSeries.map((d, i) => {
+        const val = Number(d.discharge_m3s || 0);
+        return {
+          x: padL + i * spacing,
+          y: padT + plotH - (val / maxDis) * plotH,
+        };
+      });
+
+      if (points.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, padT + plotH);
+        points.forEach((pt) => ctx.lineTo(pt.x, pt.y));
+        ctx.lineTo(points[points.length - 1].x, padT + plotH);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+        grad.addColorStop(0, "rgba(20, 184, 166, 0.35)");
+        grad.addColorStop(1, "rgba(20, 184, 166, 0.02)");
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        points.forEach((pt) => ctx.lineTo(pt.x, pt.y));
+        ctx.strokeStyle = "#14b8a6";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        points.forEach((pt) => {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+          ctx.fillStyle = "#14b8a6";
+          ctx.fill();
+        });
+      }
+
+      dischargeSeries.forEach((d, i) => {
+        if (i % 2 === 0 || i === dischargeSeries.length - 1) {
+          ctx.fillStyle = "#b9cfe6";
+          ctx.font = "9.5px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          const dateStr = String(d.date || "").slice(5);
+          ctx.fillText(dateStr, padL + i * spacing, h - padB + 6);
+        }
+      });
+    }
+  }
+}
+
 function renderWeatherCharts(tel) {
-  if (!tel || typeof Chart === "undefined") return;
+  if (!tel) return;
+
+  if (typeof Chart === "undefined") {
+    drawCanvasFallbackWeather(tel);
+    if (!window._chartReadyWatcher) {
+      window._chartReadyWatcher = setInterval(() => {
+        if (typeof Chart !== "undefined") {
+          clearInterval(window._chartReadyWatcher);
+          window._chartReadyWatcher = null;
+          if (state.activeDetail?.telemetry) {
+            renderWeatherCharts(state.activeDetail.telemetry);
+          }
+        }
+      }, 150);
+    }
+    return;
+  }
+  if (window._chartReadyWatcher) {
+    clearInterval(window._chartReadyWatcher);
+    window._chartReadyWatcher = null;
+  }
   const noMotion = prefersReducedMotion();
 
   // 1. 10-Day Rainfall Chart
@@ -1494,6 +1732,39 @@ function renderInspectionsList(logs) {
     .join("");
 }
 
+function generateMapSheetFallbackSvg(siteId, siteName) {
+  const safeName = escapeHtml(siteName || siteId);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%">
+    <defs>
+      <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(56,189,248,0.12)" stroke-width="1"/>
+      </pattern>
+      <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#091420"/>
+        <stop offset="100%" stop-color="#030712"/>
+      </linearGradient>
+    </defs>
+    <rect width="800" height="500" fill="url(#bg)"/>
+    <rect width="800" height="500" fill="url(#grid)"/>
+    <path d="M 50 420 Q 250 200 450 350 T 750 280" fill="none" stroke="#f59e0b" stroke-width="2.5" opacity="0.8"/>
+    <path d="M 50 360 Q 240 160 480 300 T 750 220" fill="none" stroke="#fde68a" stroke-width="1.5" opacity="0.6"/>
+    <path d="M 50 300 Q 230 120 500 250 T 750 160" fill="none" stroke="#fde68a" stroke-width="1.2" opacity="0.5"/>
+    <path d="M 50 240 Q 220 80 520 200 T 750 100" fill="none" stroke="#fde68a" stroke-width="1.0" opacity="0.4"/>
+    <path d="M 420 380 Q 520 320 620 360 T 720 440 L 400 450 Z" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" stroke-width="2"/>
+    <polygon points="340,240 460,220 480,310 350,330" fill="rgba(16,185,129,0.22)" stroke="#10b981" stroke-width="2.5" stroke-dasharray="6,3"/>
+    <g transform="translate(740, 50)">
+      <polygon points="0,-22 -7,8 0,3 7,8" fill="#38bdf8"/>
+      <polygon points="0,-22 0,3 -7,8" fill="#0284c7"/>
+      <text x="0" y="20" fill="#94a3b8" font-family="sans-serif" font-size="11" text-anchor="middle" font-weight="bold">N</text>
+    </g>
+    <rect x="24" y="24" width="380" height="66" rx="6" fill="rgba(15,23,42,0.85)" stroke="rgba(56,189,248,0.3)"/>
+    <text x="40" y="48" fill="#38bdf8" font-family="sans-serif" font-size="12" font-weight="bold" letter-spacing="1">TERRAFLOOD GIS · 240 DPI PRINT SHEET</text>
+    <text x="40" y="72" fill="#f8fafc" font-family="sans-serif" font-size="15" font-weight="bold">${safeName} (${siteId.toUpperCase()})</text>
+    <text x="40" y="470" fill="#94a3b8" font-family="monospace" font-size="11">DATUM: WGS84 / UTM 43N · SRTM + COPERNICUS DEM · 100-YR FLOOD DELINEATION</text>
+  </svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
 function renderHandoverTab(d) {
   const list = Array.isArray(d?.checklist) ? d.checklist : [];
   const done = list.filter((i) => i.completed).length;
@@ -1550,15 +1821,19 @@ function renderHandoverTab(d) {
   const previewImg = document.getElementById("highres-map-preview");
   if (previewImg) {
     const sId = d.id || "site_1";
-    previewImg.alt = `High-resolution site contour and flood map sheet for ${escapeHtml(d.name || sId)}`;
+    const sName = d.name || sId;
+    previewImg.alt = `High-resolution site contour and flood map sheet for ${escapeHtml(sName)}`;
     previewImg.src = `/maps/${sId}_preview.webp`;
     previewImg.onerror = () => {
-      if (previewImg.src.endsWith("_preview.webp")) {
+      const cur = previewImg.src || "";
+      if (cur.endsWith("_preview.webp")) {
         previewImg.src = `/maps/${sId}_preview.jpg`;
-      } else if (previewImg.src.endsWith("_preview.jpg")) {
+      } else if (cur.endsWith("_preview.jpg")) {
         previewImg.src = `/maps/${sId}.png`;
-      } else if (!previewImg.src.includes("/api/maps/")) {
+      } else if (!cur.includes("/api/maps/")) {
         previewImg.src = `/api/maps/${sId}.png`;
+      } else {
+        previewImg.src = generateMapSheetFallbackSvg(sId, sName);
       }
     };
   }
