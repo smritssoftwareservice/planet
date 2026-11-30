@@ -500,8 +500,47 @@ def download_highres_map(site_id: str) -> tuple[Response, int] | Response:
     fname = "portfolio_overview_map.png" if site_id == "portfolio" else f"{site_id}_flood_contour_map.png"
     fpath = MAPS_DIR / fname
     if not fpath.exists():
+        fpath = ROOT_DIR / "public" / "maps" / f"{site_id}.png"
+    if not fpath.exists():
+        fpath = ROOT_DIR / "public" / "maps" / fname
+    if not fpath.exists():
         return jsonify({"error": "Generated high-res map not found"}), 404
     return send_file(str(fpath), mimetype="image/png", as_attachment=request.args.get("download") == "1")
+
+
+@app.get("/maps/<path:filename>")
+def serve_maps(filename: str) -> tuple[Response, int] | Response:
+    pub_path = ROOT_DIR / "public" / "maps" / filename
+    if pub_path.exists():
+        return send_file(str(pub_path))
+    h_path = ROOT_DIR / "handover_package" / "maps" / filename
+    if h_path.exists():
+        return send_file(str(h_path))
+    if filename.endswith(".png"):
+        stem = filename[:-4]
+        alt = MAPS_DIR / ("portfolio_overview_map.png" if stem == "portfolio" else f"{stem}_flood_contour_map.png")
+        if alt.exists():
+            return send_file(str(alt))
+    return jsonify({"error": "Map not found"}), 404
+
+
+@app.get("/overlays/<path:filename>")
+def serve_overlays(filename: str) -> tuple[Response, int] | Response:
+    pub_path = ROOT_DIR / "public" / "overlays" / filename
+    if pub_path.exists():
+        return send_file(str(pub_path))
+    return jsonify({"error": "Overlay not found"}), 404
+
+
+@app.get("/data/<path:filename>")
+def serve_data(filename: str) -> tuple[Response, int] | Response:
+    pub_path = ROOT_DIR / "public" / "data" / filename
+    if pub_path.exists():
+        return send_file(str(pub_path))
+    d_path = ROOT_DIR / "data" / filename
+    if d_path.exists():
+        return send_file(str(d_path))
+    return jsonify({"error": "Data file not found"}), 404
 
 
 if __name__ == "__main__":

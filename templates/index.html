@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261128-07" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261130-01" />
 </head>
 <body>
   <a href="#map" class="skip-link">Skip to interactive flood map</a>
@@ -682,7 +682,7 @@
             High-resolution engineering sheet combining elevation contours, lakes &amp; drains, buffer lines, and 100-year flood zones.
           </p>
           <a id="highres-map-link" href="/maps/site_1.png" target="_blank" rel="noopener" class="map-preview-link">
-            <img id="highres-map-preview" src="/maps/site_1_preview.webp" alt="High-resolution site contour and flood map sheet" class="map-preview-img" loading="lazy" />
+            <img id="highres-map-preview" src="/maps/site_1_preview.webp" alt="High-resolution site contour and flood map sheet" class="map-preview-img" loading="lazy" onerror="if(!this.src.endsWith('.jpg')){this.src='/maps/site_1_preview.jpg';}else if(!this.src.endsWith('.png')){this.src='/maps/site_1.png';}else if(!this.src.includes('/api/maps/')){this.src='/api/maps/site_1.png';}" />
           </a>
           <div class="parcel-action-row">
             <a id="highres-map-download" href="/maps/site_1.png" download="site_1_contour_map.png" class="btn btn-sm btn-primary">Download Site PNG</a>
@@ -761,6 +761,6 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="/static/js/app.js?v=20261129-02"></script>
+  <script src="/static/js/app.js?v=20261130-01"></script>
 </body>
 </html>

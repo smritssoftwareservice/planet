@@ -644,7 +644,9 @@ textarea,
   border-radius: var(--r-lg);
   overflow: hidden;
   z-index: 1030;
+  contain: layout style;
   transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
   opacity: 1;
   visibility: visible;
   transition: transform var(--t-move) var(--ease-enter), opacity var(--t-base) var(--ease-enter), visibility 0s linear 0s;
@@ -668,7 +670,9 @@ textarea,
   border-radius: var(--r-lg);
   overflow: hidden;
   z-index: 1060;
+  contain: layout style;
   transform: translate3d(calc(100% + 24px), 0, 0);
+  will-change: transform, opacity;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -813,6 +817,7 @@ textarea,
   display: flex;
   flex-direction: column;
   gap: 8px;
+  contain: content;
 }
 
 .site-card {
@@ -826,8 +831,11 @@ textarea,
   padding: 11px 12px;
   cursor: pointer;
   display: block;
+  contain: layout style;
+  transform: translateZ(0);
+  will-change: transform;
   box-shadow: inset 0 1px 0 oklch(0.99 0.015 215 / 0.18), 0 4px 14px rgba(0, 0, 0, 0.20);
-  transition: transform var(--t-base) var(--ease-enter), background-color var(--t-micro) var(--ease-enter), border-color var(--t-micro) var(--ease-enter), box-shadow var(--t-micro) var(--ease-enter);
+  transition: transform var(--t-base) var(--ease-enter), background-color var(--t-micro) var(--ease-enter), border-color var(--t-micro) var(--ease-enter);
 }
 
 .site-card.is-entering {
@@ -969,16 +977,30 @@ textarea,
   width: 100%;
   height: 100%;
   background: oklch(0.08 0.015 232);
+  contain: strict;
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 .leaflet-tile {
   image-rendering: -webkit-optimize-contrast;
   image-rendering: high-quality;
+  transform: translateZ(0);
 }
 
 .leaflet-container {
   image-rendering: -webkit-optimize-contrast;
   image-rendering: high-quality;
+  contain: layout size;
+}
+
+.leaflet-tile-pane {
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+.leaflet-overlay-pane {
+  transform: translateZ(0);
 }
 
 .leaflet-pane svg path {
@@ -1349,6 +1371,9 @@ textarea,
   padding: 8px 12px;
   width: 100%;
   max-width: 470px;
+  contain: layout style;
+  transform: translateZ(0);
+  will-change: transform;
   backdrop-filter: blur(24px) saturate(200%) brightness(1.10);
   -webkit-backdrop-filter: blur(24px) saturate(200%) brightness(1.10);
   background: linear-gradient(
@@ -1507,6 +1532,8 @@ textarea,
   height: 5px;
   border-radius: 999px;
   cursor: pointer;
+  will-change: transform;
+  touch-action: pan-x;
   background: linear-gradient(
     90deg in oklch,
     oklch(0.72 0.12 192) 0%,
@@ -1717,6 +1744,9 @@ textarea,
   border: 1px solid oklch(0.77 0.13 212 / 0.55);
   box-shadow: inset 0 1px 0 oklch(0.99 0.01 215 / 0.35), 0 0 14px oklch(0.77 0.13 212 / 0.30);
   pointer-events: none;
+  transform: translateZ(0);
+  will-change: transform, width;
+  backface-visibility: hidden;
   transition: transform var(--t-base) var(--ease-enter), width var(--t-base) var(--ease-enter);
 }
 
@@ -2226,6 +2256,10 @@ textarea[aria-invalid="true"] {
   border-radius: var(--r-sm);
   border: 1px solid var(--line-strong);
   display: block;
+  min-height: 180px;
+  background: oklch(0.12 0.02 232);
+  object-fit: cover;
+  contain: paint;
 }
 
 /* Skeleton Loader & Empty States */
