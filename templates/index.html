@@ -6,9 +6,9 @@
   <title>TerraFlood GIS — Real Estate Flood Risk &amp; Plot Handover Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261130-01" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261203-01" />
 </head>
 <body>
   <a href="#map" class="skip-link">Skip to interactive flood map</a>
@@ -36,9 +36,9 @@
 
       <div class="brand-mark" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <path d="M3 16c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3-1.5 3-1.5" stroke="#fff" stroke-width="2" stroke-linecap="round" />
-          <path d="M3 11c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3-1.5 3-1.5" stroke="#a5f3fc" stroke-width="1.8" stroke-linecap="round" />
-          <path d="M5 6.5c2-1.8 4-1.8 6 0s4 1.8 6 0 2-1 2-1" stroke="#fde68a" stroke-width="1.6" stroke-linecap="round" />
+          <path d="M3 16c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3-1.5 3-1.5" stroke="#FBFBF9" stroke-width="2" stroke-linecap="round" />
+          <path d="M3 11c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3-1.5 3-1.5" stroke="#909753" stroke-width="1.9" stroke-linecap="round" />
+          <path d="M5 6.5c2-1.8 4-1.8 6 0s4 1.8 6 0 2-1 2-1" stroke="#C2B89D" stroke-width="1.6" stroke-linecap="round" />
         </svg>
       </div>
 
@@ -165,12 +165,26 @@
                 <span class="hud-k">Flood Margin</span>
                 <strong id="hud-site-hand" class="mono hud-v">—</strong>
               </div>
+              <div class="hud-kv hud-kv-weather" title="Live Open-Meteo ambient weather at active site">
+                <span class="hud-k">Sky / Temp</span>
+                <strong id="hud-weather-pill" class="mono hud-v">—</strong>
+              </div>
             </div>
 
-            <div id="hud-alert-badge" class="badge badge-normal">NORMAL</div>
+            <div class="hud-risk-cluster">
+              <div class="hud-risk-ring" title="Composite hydrological risk score">
+                <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+                  <circle class="ring-track" cx="18" cy="18" r="15"></circle>
+                  <circle id="hud-risk-ring-arc" class="ring-fill" cx="18" cy="18" r="15" stroke-dasharray="94.25" stroke-dashoffset="75"></circle>
+                </svg>
+                <span id="hud-risk-num" class="mono hud-risk-num">—</span>
+              </div>
+              <div id="hud-alert-badge" class="badge badge-normal">NORMAL</div>
+            </div>
           </div>
 
           <div class="hud-pill glass-panel hud-actions-pill">
+            <div id="hud-site-quick-pills" class="hud-quick-sites" role="group" aria-label="Quick site switch pills"></div>
             <span class="uhd-badge" title="8K Sub-Pixel Retina GIS Engine Active">
               <span class="uhd-pulse" aria-hidden="true"></span>
               <span>8K UHD</span>
@@ -238,7 +252,7 @@
               <div class="sim-depth-chips" aria-hidden="true" title="Flood depth bands: Shallow, Moderate, Deep, Severe">
                 <span class="depth-dot" style="background:#38bdf8;"></span>
                 <span class="depth-dot" style="background:#2563eb;"></span>
-                <span class="depth-dot" style="background:#7c3aed;"></span>
+                <span class="depth-dot" style="background:#909753;"></span>
                 <span class="depth-dot" style="background:#be123c;"></span>
               </div>
               <div class="mono sim-surge-badge" id="sim-surge-readout">+1.5 m</div>
@@ -762,6 +776,6 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="/static/js/app.js?v=20261130-03"></script>
+  <script src="/static/js/app.js?v=20261203-01"></script>
 </body>
 </html>

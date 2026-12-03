@@ -133,10 +133,10 @@ function badgeClassForAlert(level) {
 
 function colorForAlertDot(level) {
   const l = String(level || "").toUpperCase();
-  if (l === "CRITICAL") return "#fb7185";
-  if (l === "WARNING") return "#f97316";
-  if (l === "WATCH") return "#f59e0b";
-  return "#10b981";
+  if (l === "CRITICAL") return "#E11D48";
+  if (l === "WARNING") return "#D99B43";
+  if (l === "WATCH") return "#C2B89D";
+  return "#B5C468";
 }
 
 function badgeClassForTier(tier) {
@@ -497,15 +497,17 @@ function renderPortfolioKPIs() {
   const alertEl = document.getElementById("kpi-alert-count");
   if (alertEl) {
     alertEl.textContent = alerted > 0 ? `${alerted} Active` : "All Clear";
-    alertEl.style.color = alerted > 0 ? "#fde68a" : "#86efac";
+    alertEl.style.color = alerted > 0 ? "#C2B89D" : "#B5C468";
   }
 
   const minHand = Math.min(...sites.map((s) => s.site_hand_m ?? 0));
   const minEl = document.getElementById("kpi-min-hand");
   if (minEl) {
     minEl.textContent = `${minHand.toFixed(2)} m`;
-    minEl.style.color = minHand < 1.5 ? "#fecdd3" : minHand < 3.0 ? "#fde68a" : "#86efac";
+    minEl.style.color = minHand < 1.5 ? "#FECDD3" : minHand < 3.0 ? "#C2B89D" : "#B5C468";
   }
+
+  renderQuickSitePills();
 
   const maxRain = Math.max(0, ...sites.map((s) => s.telemetry?.hydro_metrics?.next_24h_rain_mm || 0));
   const rainEl = document.getElementById("kpi-max-rain");
@@ -609,6 +611,23 @@ function renderSiteCards() {
   hasAnimatedSiteCards = true;
 }
 
+function renderQuickSitePills() {
+  const wrap = document.getElementById("hud-site-quick-pills");
+  if (!wrap || !Array.isArray(state.sites) || !state.sites.length) return;
+  wrap.innerHTML = "";
+  state.sites.forEach((s, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `hud-quick-pill ${s.id === state.activeSiteId ? "active" : ""}`;
+    btn.textContent = `S${idx + 1}`;
+    btn.title = s.short_name || s.name || s.id;
+    btn.setAttribute("aria-label", `Switch to ${s.short_name || s.id}`);
+    btn.setAttribute("aria-pressed", String(s.id === state.activeSiteId));
+    btn.addEventListener("click", () => selectSite(s.id, true));
+    wrap.appendChild(btn);
+  });
+}
+
 function renderPortfolioMarkers() {
   if (!portfolioGroup) return;
   portfolioGroup.clearLayers();
@@ -639,6 +658,7 @@ async function selectSite(siteId, flyTo = true) {
   state.activeSiteId = siteId;
   state.portfolioMode = false;
   document.getElementById("btn-portfolio-view")?.classList.remove("active");
+  renderQuickSitePills();
   renderSiteCards();
   renderPortfolioMarkers();
 
@@ -851,13 +871,30 @@ function renderDetailPanels(d) {
   const handVal = Number(d.site_hand_m ?? 0);
   if (handEl) {
     handEl.textContent = `+${handVal} m`;
-    handEl.style.color = handVal < 1.5 ? "#fecdd3" : handVal < 3.0 ? "#fde68a" : "#86efac";
+    handEl.style.color = handVal < 1.5 ? "#FECDD3" : handVal < 3.0 ? "#C2B89D" : "#B5C468";
   }
+
+  const cur = d.telemetry?.current || {};
+  const hudWeatherEl = document.getElementById("hud-weather-pill");
+  if (hudWeatherEl) {
+    const tVal = cur.temperature_c !== undefined ? `${cur.temperature_c}°C` : "—";
+    hudWeatherEl.textContent = `${tVal} · ${cur.weather_label || "Clear"}`;
+  }
+
+  const riskScore = Math.max(0, Math.min(100, Number(d.telemetry?.risk?.score ?? 0)));
+  const ringArc = document.getElementById("hud-risk-ring-arc");
+  const ringNum = document.getElementById("hud-risk-num");
+  if (ringArc) {
+    const circ = 94.25;
+    ringArc.style.strokeDashoffset = (circ - (riskScore / 100) * circ).toFixed(2);
+    ringArc.style.stroke = riskScore >= 60 ? "#E11D48" : riskScore >= 32 ? "#C2B89D" : "#B5C468";
+  }
+  if (ringNum) ringNum.textContent = String(Math.round(riskScore));
 
   const alert = d.telemetry?.risk?.alert_level || "NORMAL";
   const hudBadge = document.getElementById("hud-alert-badge");
   if (hudBadge) {
-    hudBadge.textContent = `${alert} · ${d.telemetry?.risk?.score ?? 0}/100`;
+    hudBadge.textContent = `${alert} · ${riskScore}/100`;
     hudBadge.className = `badge ${badgeClassForAlert(alert)}`;
   }
 
@@ -926,7 +963,7 @@ function renderDetailPanels(d) {
           <div class="wb-sub">${escapeHtml(w.kind || "Water")}${escapeHtml(areaTxt)} · ${escapeHtml(w.direction || "")}</div>
         </td>
         <td class="mono">${w.distance_from_center_m ?? "—"}m / ${w.distance_from_parcel_m ?? "—"}m</td>
-        <td class="mono" style="color:${(w.site_freeboard_m ?? 1) < 2.0 ? "#fde68a" : "#86efac"};">${fbTxt}</td>
+        <td class="mono" style="color:${(w.site_freeboard_m ?? 1) < 2.0 ? "#C2B89D" : "#B5C468"};">${fbTxt}</td>
       `;
       const inspectRow = async () => {
         tbody.querySelectorAll("tr").forEach((r) => r.classList.remove("is-selected"));
@@ -1012,7 +1049,7 @@ function renderScenarioTable(d) {
     }
     tr.innerHTML = `
       <td><strong>${escapeHtml(sc.label)}</strong></td>
-      <td class="mono" style="color:${(sc.site_depth_m || 0) > 0 ? "#fecdd3" : "#86efac"};">${sc.site_depth_m ?? 0} m</td>
+      <td class="mono" style="color:${(sc.site_depth_m || 0) > 0 ? "#fecdd3" : "#B5C468"};">${sc.site_depth_m ?? 0} m</td>
       <td class="mono">${sc.parcel_pct_inundated ?? 0}%</td>
       <td class="mono">${sc.pct_inundated_500m ?? 0}%</td>
     `;
@@ -1062,7 +1099,7 @@ function renderCrossSectionChart(cs, targetPt) {
         [state.activeDetail.lat, state.activeDetail.lon],
         [targetPt.lat, targetPt.lon],
       ],
-      { color: "#f43f5e", weight: 2.5, dashArray: "6 5", opacity: 0.9 }
+      { color: "#FBFBF9", weight: 2.5, dashArray: "6 5", opacity: 0.92 }
     ).addTo(map);
   }
 
@@ -1091,18 +1128,18 @@ function renderCrossSectionChart(cs, targetPt) {
         {
           label: "Ground Elevation (m ASL)",
           data: terrainElev,
-          borderColor: "#fbbf24",
-          backgroundColor: "rgba(251, 191, 36, 0.16)",
+          borderColor: "#909753",
+          backgroundColor: "rgba(40, 77, 9, 0.34)",
           fill: true,
-          borderWidth: 2,
+          borderWidth: 2.2,
           pointRadius: 0,
           tension: 0.25,
         },
         {
           label: `Flood Level (+${state.surgeM.toFixed(1)}m rise)`,
           data: floodSurface,
-          borderColor: "#38bdf8",
-          backgroundColor: "rgba(56, 189, 248, 0.18)",
+          borderColor: "#C2B89D",
+          backgroundColor: "rgba(56, 189, 248, 0.16)",
           fill: "start",
           borderDash: [5, 4],
           borderWidth: 2,
@@ -1116,18 +1153,18 @@ function renderCrossSectionChart(cs, targetPt) {
       maintainAspectRatio: false,
       animation: prefersReducedMotion() ? false : { duration: 360 },
       plugins: {
-        legend: { labels: { color: "#e2e8f0", font: { size: 11 } } },
+        legend: { labels: { color: "#FBFBF9", font: { size: 11 } } },
       },
       scales: {
         x: {
-          title: { display: true, text: "Distance from Site Center", color: "#8eaac8", font: { size: 10.5 } },
-          ticks: { color: "#b9cfe6", maxTicksLimit: 6, font: { size: 10.5 } },
-          grid: { color: "rgba(255,255,255,0.05)" },
+          title: { display: true, text: "Distance from Site Center", color: "#C2B89D", font: { size: 10.5 } },
+          ticks: { color: "#C2B89D", maxTicksLimit: 6, font: { size: 10.5 } },
+          grid: { color: "rgba(194, 184, 157, 0.08)" },
         },
         y: {
-          title: { display: true, text: "m ASL", color: "#8eaac8", font: { size: 10.5 } },
-          ticks: { color: "#b9cfe6", font: { size: 10.5 } },
-          grid: { color: "rgba(255,255,255,0.07)" },
+          title: { display: true, text: "m ASL", color: "#C2B89D", font: { size: 10.5 } },
+          ticks: { color: "#C2B89D", font: { size: 10.5 } },
+          grid: { color: "rgba(194, 184, 157, 0.10)" },
         },
       },
     },
@@ -1190,9 +1227,9 @@ function drawCanvasFallbackWeather(tel) {
       const plotW = Math.max(10, w - padL - padR);
       const plotH = Math.max(10, h - padT - padB);
 
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+      ctx.strokeStyle = "rgba(194, 184, 157, 0.08)";
       ctx.lineWidth = 1;
-      ctx.fillStyle = "#8eaac8";
+      ctx.fillStyle = "#C2B89D";
       ctx.font = "10px sans-serif";
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
@@ -1218,16 +1255,16 @@ function drawCanvasFallbackWeather(tel) {
         const x = padL + i * barSpacing + (barSpacing - barW) / 2;
         const y = padT + plotH - barH;
 
-        ctx.fillStyle = i < 3 ? "rgba(148, 163, 184, 0.6)" : "rgba(56, 189, 248, 0.85)";
+        ctx.fillStyle = i < 3 ? "rgba(194, 184, 157, 0.55)" : "rgba(144, 151, 83, 0.90)";
         ctx.beginPath();
         if (ctx.roundRect) {
-          ctx.roundRect(x, y, barW, barH, [3, 3, 0, 0]);
+          ctx.roundRect(x, y, barW, barH, [4, 4, 0, 0]);
         } else {
           ctx.rect(x, y, barW, barH);
         }
         ctx.fill();
 
-        ctx.fillStyle = "#b9cfe6";
+        ctx.fillStyle = "#C2B89D";
         ctx.font = "9.5px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
@@ -1300,29 +1337,29 @@ function drawCanvasFallbackWeather(tel) {
         ctx.lineTo(points[points.length - 1].x, padT + plotH);
         ctx.closePath();
         const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-        grad.addColorStop(0, "rgba(20, 184, 166, 0.35)");
-        grad.addColorStop(1, "rgba(20, 184, 166, 0.02)");
+        grad.addColorStop(0, "rgba(144, 151, 83, 0.42)");
+        grad.addColorStop(1, "rgba(40, 77, 9, 0.04)");
         ctx.fillStyle = grad;
         ctx.fill();
 
         ctx.beginPath();
         ctx.moveTo(points[0].x, points[0].y);
         points.forEach((pt) => ctx.lineTo(pt.x, pt.y));
-        ctx.strokeStyle = "#14b8a6";
+        ctx.strokeStyle = "#909753";
         ctx.lineWidth = 2;
         ctx.stroke();
 
         points.forEach((pt) => {
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
-          ctx.fillStyle = "#14b8a6";
+          ctx.fillStyle = "#B5C468";
           ctx.fill();
         });
       }
 
       dischargeSeries.forEach((d, i) => {
         if (i % 2 === 0 || i === dischargeSeries.length - 1) {
-          ctx.fillStyle = "#b9cfe6";
+          ctx.fillStyle = "#C2B89D";
           ctx.font = "9.5px sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "top";
@@ -1395,8 +1432,8 @@ function renderWeatherCharts(tel) {
           {
             label: "Past 3d Observed (mm)",
             data: dailySeries.map((d, idx) => (idx < 3 ? Number(d?.precip_mm ?? 0) : null)),
-            backgroundColor: "rgba(148, 163, 184, 0.45)",
-            borderColor: "#cbd5e1",
+            backgroundColor: "rgba(194, 184, 157, 0.48)",
+            borderColor: "#C2B89D",
             borderWidth: 1.5,
             borderRadius: 4,
             stack: "rain",
@@ -1404,8 +1441,8 @@ function renderWeatherCharts(tel) {
           {
             label: "7d Forecast (mm)",
             data: dailySeries.map((d, idx) => (idx >= 3 ? Number(d?.precip_mm ?? 0) : null)),
-            backgroundColor: "rgba(56, 189, 248, 0.85)",
-            borderColor: "#38bdf8",
+            backgroundColor: "rgba(144, 151, 83, 0.88)",
+            borderColor: "#B5C468",
             borderWidth: 0,
             borderRadius: 4,
             stack: "rain",
@@ -1417,7 +1454,7 @@ function renderWeatherCharts(tel) {
         maintainAspectRatio: false,
         animation: noMotion ? false : { duration: 250 },
         plugins: {
-          legend: { labels: { color: "#e2e8f0", font: { size: 11 } } },
+          legend: { labels: { color: "#FBFBF9", font: { size: 11 } } },
           tooltip: {
             callbacks: {
               label: (ctx) => `${ctx.dataset.label}: ${ctx.raw ?? 0} mm`,
@@ -1427,14 +1464,14 @@ function renderWeatherCharts(tel) {
         scales: {
           x: {
             stacked: true,
-            ticks: { color: "#b9cfe6", font: { size: 10.5 } },
+            ticks: { color: "#C2B89D", font: { size: 10.5 } },
             grid: { display: false },
           },
           y: {
             stacked: true,
-            title: { display: true, text: "mm / day", color: "#8eaac8", font: { size: 10.5 } },
-            ticks: { color: "#b9cfe6", font: { size: 10.5 } },
-            grid: { color: "rgba(255,255,255,0.06)" },
+            title: { display: true, text: "mm / day", color: "#C2B89D", font: { size: 10.5 } },
+            ticks: { color: "#C2B89D", font: { size: 10.5 } },
+            grid: { color: "rgba(194, 184, 157, 0.08)" },
           },
         },
       },
@@ -1467,11 +1504,12 @@ function renderWeatherCharts(tel) {
           {
             label: "River Discharge (m³/s)",
             data: dischargeSeries.map((d) => Number(d?.discharge_m3s ?? 0)),
-            borderColor: "#14b8a6",
-            backgroundColor: "rgba(20, 184, 166, 0.16)",
+            borderColor: "#909753",
+            backgroundColor: "rgba(40, 77, 9, 0.34)",
             fill: true,
-            borderWidth: 2,
-            pointRadius: 2,
+            borderWidth: 2.2,
+            pointRadius: 2.5,
+            pointBackgroundColor: "#B5C468",
             tension: 0.3,
           },
         ],
@@ -1481,7 +1519,7 @@ function renderWeatherCharts(tel) {
         maintainAspectRatio: false,
         animation: noMotion ? false : { duration: 250 },
         plugins: {
-          legend: { labels: { color: "#e2e8f0", font: { size: 11 } } },
+          legend: { labels: { color: "#FBFBF9", font: { size: 11 } } },
           tooltip: {
             callbacks: {
               label: (ctx) => `Discharge: ${ctx.raw ?? 0} m³/s`,
@@ -1490,13 +1528,13 @@ function renderWeatherCharts(tel) {
         },
         scales: {
           x: {
-            ticks: { color: "#b9cfe6", maxTicksLimit: 7, font: { size: 10.5 } },
+            ticks: { color: "#C2B89D", maxTicksLimit: 7, font: { size: 10.5 } },
             grid: { display: false },
           },
           y: {
-            title: { display: true, text: "m³/s", color: "#8eaac8", font: { size: 10.5 } },
-            ticks: { color: "#b9cfe6", font: { size: 10.5 } },
-            grid: { color: "rgba(255,255,255,0.06)" },
+            title: { display: true, text: "m³/s", color: "#C2B89D", font: { size: 10.5 } },
+            ticks: { color: "#C2B89D", font: { size: 10.5 } },
+            grid: { color: "rgba(194, 184, 157, 0.08)" },
           },
         },
       },
@@ -1630,13 +1668,33 @@ function renderTelemetryTab(tel) {
   const risk = tel.risk || { score: 0, alert_level: "NORMAL", thresholds: {} };
   if (scoreEl) {
     scoreEl.textContent = `${risk.score ?? 0} / 100 (${risk.alert_level || "NORMAL"})`;
-    scoreEl.style.color = (risk.score ?? 0) >= 55 ? "#fed7aa" : (risk.score ?? 0) >= 32 ? "#fde68a" : "#86efac";
+    scoreEl.style.color = (risk.score ?? 0) >= 55 ? "#FECDD3" : (risk.score ?? 0) >= 32 ? "#C2B89D" : "#B5C468";
   }
 
   const cur = tel.current || {};
   const hydro = tel.hydro_metrics || {};
   const condEl = document.getElementById("live-cond");
   if (condEl) condEl.textContent = `${cur.weather_label || "Clear"} · ${cur.temperature_c ?? "—"}°C · ${cur.humidity_pct ?? "—"}% RH`;
+
+  const hudWeatherEl = document.getElementById("hud-weather-pill");
+  if (hudWeatherEl) {
+    const tVal = cur.temperature_c !== undefined ? `${cur.temperature_c}°C` : "—";
+    hudWeatherEl.textContent = `${tVal} · ${cur.weather_label || "Clear"}`;
+  }
+  const rVal = Math.max(0, Math.min(100, Number(risk.score ?? 0)));
+  const ringArc = document.getElementById("hud-risk-ring-arc");
+  const ringNum = document.getElementById("hud-risk-num");
+  if (ringArc) {
+    const circ = 94.25;
+    ringArc.style.strokeDashoffset = (circ - (rVal / 100) * circ).toFixed(2);
+    ringArc.style.stroke = rVal >= 60 ? "#E11D48" : rVal >= 32 ? "#C2B89D" : "#B5C468";
+  }
+  if (ringNum) ringNum.textContent = String(Math.round(rVal));
+  const hudBadge = document.getElementById("hud-alert-badge");
+  if (hudBadge) {
+    hudBadge.textContent = `${risk.alert_level || "NORMAL"} · ${rVal}/100`;
+    hudBadge.className = `badge ${badgeClassForAlert(risk.alert_level || "NORMAL")}`;
+  }
   const rainPairEl = document.getElementById("live-rain-pair");
   if (rainPairEl) rainPairEl.textContent = `${hydro.past_72h_rain_mm ?? 0} / ${hydro.next_24h_rain_mm ?? 0} mm`;
   const soilEl = document.getElementById("live-soil");
@@ -1737,30 +1795,30 @@ function generateMapSheetFallbackSvg(siteId, siteName) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%">
     <defs>
       <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(56,189,248,0.12)" stroke-width="1"/>
+        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(194,184,157,0.10)" stroke-width="1"/>
       </pattern>
       <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#091420"/>
-        <stop offset="100%" stop-color="#030712"/>
+        <stop offset="0%" stop-color="#0C1009"/>
+        <stop offset="100%" stop-color="#020202"/>
       </linearGradient>
     </defs>
     <rect width="800" height="500" fill="url(#bg)"/>
     <rect width="800" height="500" fill="url(#grid)"/>
-    <path d="M 50 420 Q 250 200 450 350 T 750 280" fill="none" stroke="#f59e0b" stroke-width="2.5" opacity="0.8"/>
-    <path d="M 50 360 Q 240 160 480 300 T 750 220" fill="none" stroke="#fde68a" stroke-width="1.5" opacity="0.6"/>
-    <path d="M 50 300 Q 230 120 500 250 T 750 160" fill="none" stroke="#fde68a" stroke-width="1.2" opacity="0.5"/>
-    <path d="M 50 240 Q 220 80 520 200 T 750 100" fill="none" stroke="#fde68a" stroke-width="1.0" opacity="0.4"/>
-    <path d="M 420 380 Q 520 320 620 360 T 720 440 L 400 450 Z" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" stroke-width="2"/>
-    <polygon points="340,240 460,220 480,310 350,330" fill="rgba(16,185,129,0.22)" stroke="#10b981" stroke-width="2.5" stroke-dasharray="6,3"/>
+    <path d="M 50 420 Q 250 200 450 350 T 750 280" fill="none" stroke="#C2B89D" stroke-width="2.4" opacity="0.85"/>
+    <path d="M 50 360 Q 240 160 480 300 T 750 220" fill="none" stroke="#C2B89D" stroke-width="1.4" opacity="0.55"/>
+    <path d="M 50 300 Q 230 120 500 250 T 750 160" fill="none" stroke="#565437" stroke-width="1.2" opacity="0.65"/>
+    <path d="M 50 240 Q 220 80 520 200 T 750 100" fill="none" stroke="#565437" stroke-width="1.0" opacity="0.45"/>
+    <path d="M 420 380 Q 520 320 620 360 T 720 440 L 400 450 Z" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="2"/>
+    <polygon points="340,240 460,220 480,310 350,330" fill="rgba(40,77,9,0.42)" stroke="#B5C468" stroke-width="2.5" stroke-dasharray="6,3"/>
     <g transform="translate(740, 50)">
-      <polygon points="0,-22 -7,8 0,3 7,8" fill="#38bdf8"/>
-      <polygon points="0,-22 0,3 -7,8" fill="#0284c7"/>
-      <text x="0" y="20" fill="#94a3b8" font-family="sans-serif" font-size="11" text-anchor="middle" font-weight="bold">N</text>
+      <polygon points="0,-22 -7,8 0,3 7,8" fill="#FBFBF9"/>
+      <polygon points="0,-22 0,3 -7,8" fill="#909753"/>
+      <text x="0" y="20" fill="#C2B89D" font-family="sans-serif" font-size="11" text-anchor="middle" font-weight="bold">N</text>
     </g>
-    <rect x="24" y="24" width="380" height="66" rx="6" fill="rgba(15,23,42,0.85)" stroke="rgba(56,189,248,0.3)"/>
-    <text x="40" y="48" fill="#38bdf8" font-family="sans-serif" font-size="12" font-weight="bold" letter-spacing="1">TERRAFLOOD GIS · 240 DPI PRINT SHEET</text>
-    <text x="40" y="72" fill="#f8fafc" font-family="sans-serif" font-size="15" font-weight="bold">${safeName} (${siteId.toUpperCase()})</text>
-    <text x="40" y="470" fill="#94a3b8" font-family="monospace" font-size="11">DATUM: WGS84 / UTM 43N · SRTM + COPERNICUS DEM · 100-YR FLOOD DELINEATION</text>
+    <rect x="24" y="24" width="380" height="66" rx="10" fill="rgba(2,2,2,0.88)" stroke="rgba(144,151,83,0.45)"/>
+    <text x="40" y="48" fill="#909753" font-family="sans-serif" font-size="12" font-weight="bold" letter-spacing="1">TERRAFLOOD GIS · 240 DPI PRINT SHEET</text>
+    <text x="40" y="72" fill="#FBFBF9" font-family="sans-serif" font-size="15" font-weight="bold">${safeName} (${siteId.toUpperCase()})</text>
+    <text x="40" y="470" fill="#C2B89D" font-family="monospace" font-size="11">DATUM: WGS84 / UTM 43N · SRTM + COPERNICUS DEM · 100-YR FLOOD DELINEATION</text>
   </svg>`;
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
@@ -1889,9 +1947,9 @@ async function loadContoursLayer(siteId) {
       style: (feat) => {
         const major = feat.properties?.is_major;
         return {
-          color: major ? "#f59e0b" : "#fde68a",
-          weight: major ? 1.6 : 0.75,
-          opacity: major ? 0.85 : 0.42,
+          color: major ? "#FBFBF9" : "#C2B89D",
+          weight: major ? 1.7 : 0.8,
+          opacity: major ? 0.85 : 0.45,
         };
       },
       onEachFeature: (feat, layer) => {
@@ -1952,14 +2010,14 @@ async function loadFloodLayer(siteId) {
   const depthEl = document.getElementById("sim-site-depth");
   if (depthEl) {
     animateNumber(depthEl, m.site_depth_m, " m", 2);
-    depthEl.style.color = m.site_depth_m > 0 ? "#fecdd3" : "#86efac";
+    depthEl.style.color = m.site_depth_m > 0 ? "#fecdd3" : "#B5C468";
   }
 
   const plotPct = m.parcel_stats.pct_inundated_at_surge;
   const plotEl = document.getElementById("sim-parcel-pct");
   if (plotEl) {
     animateNumber(plotEl, plotPct, "%", 1);
-    plotEl.style.color = plotPct > 15 ? "#fecdd3" : plotPct > 0 ? "#fde68a" : "#86efac";
+    plotEl.style.color = plotPct > 15 ? "#fecdd3" : plotPct > 0 ? "#C2B89D" : "#B5C468";
   }
 
   const sim500El = document.getElementById("sim-500m-pct");
@@ -1985,8 +2043,8 @@ function renderBuffersAndParcel(d) {
   parcelGroup.clearLayers();
 
   if (state.layers.buffers && Number.isFinite(d.lat) && Number.isFinite(d.lon)) {
-    L.circle([d.lat, d.lon], { radius: 250, color: "#94a3b8", weight: 1, dashArray: "4 6", fill: false }).addTo(bufferGroup);
-    L.circle([d.lat, d.lon], { radius: 500, color: "#64748b", weight: 1, dashArray: "4 8", fill: false }).addTo(bufferGroup);
+    L.circle([d.lat, d.lon], { radius: 250, color: "#FBFBF9", weight: 1.1, dashArray: "4 6", opacity: 0.65, fill: false }).addTo(bufferGroup);
+    L.circle([d.lat, d.lon], { radius: 500, color: "#C2B89D", weight: 1, dashArray: "4 8", opacity: 0.55, fill: false }).addTo(bufferGroup);
 
     const nw = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody;
     if (nw && nw.closest_point && Number.isFinite(nw.closest_point.lat) && Number.isFinite(nw.closest_point.lon)) {
@@ -2001,7 +2059,7 @@ function renderBuffersAndParcel(d) {
         .addTo(bufferGroup);
       L.circle([nw.closest_point.lat, nw.closest_point.lon], {
         radius: 75,
-        color: "#f97316",
+        color: "#C2B89D",
         weight: 1.5,
         dashArray: "5 5",
         fill: false,
@@ -2026,7 +2084,7 @@ function renderBuffersAndParcel(d) {
 
   if (state.layers.parcel && d.parcel && d.parcel.geometry) {
     L.geoJSON(d.parcel.geometry, {
-      style: { color: "#10b981", weight: 2.5, fillColor: "#10b981", fillOpacity: 0.14 },
+      style: { color: "#B5C468", weight: 2.6, fillColor: "#284D09", fillOpacity: 0.24 },
     })
       .bindTooltip(`${escapeHtml(d.parcel.label || "Plot Boundary")} (${d.parcel_stats?.area_m2 ?? "—"} m²)`)
       .addTo(parcelGroup);
@@ -2050,20 +2108,20 @@ function syncRasterOverlay(d) {
 
 function syncSurgeColorMotion(surgeM) {
   const pct = Math.max(0, Math.min(100, (surgeM / 5.0) * 100));
-  let tint = "oklch(0.74 0.11 182)";
-  let bg = "oklch(0.74 0.11 182 / 0.16)";
+  let tint = "#909753";
+  let bg = "rgba(144, 151, 83, 0.22)";
   if (surgeM > 3.0) {
-    tint = "oklch(0.66 0.21 20)";
-    bg = "oklch(0.66 0.21 20 / 0.20)";
+    tint = "#E11D48";
+    bg = "rgba(225, 29, 72, 0.24)";
   } else if (surgeM > 1.8) {
-    tint = "oklch(0.76 0.16 65)";
-    bg = "oklch(0.76 0.16 65 / 0.18)";
+    tint = "#D99B43";
+    bg = "rgba(217, 155, 67, 0.22)";
   } else if (surgeM > 0.9) {
-    tint = "oklch(0.74 0.15 232)";
-    bg = "oklch(0.74 0.15 232 / 0.18)";
+    tint = "#C2B89D";
+    bg = "rgba(194, 184, 157, 0.22)";
   } else if (surgeM > 0) {
-    tint = "oklch(0.77 0.13 212)";
-    bg = "oklch(0.77 0.13 212 / 0.16)";
+    tint = "#B5C468";
+    bg = "rgba(181, 196, 104, 0.22)";
   }
   const target = document.querySelector(".sim-console") || document.documentElement;
   target.style.setProperty("--surge-pct", `${pct.toFixed(1)}%`);
@@ -2109,13 +2167,13 @@ function updateInstantFloodMetrics(surgeM) {
   const depthEl = document.getElementById("sim-site-depth");
   if (depthEl) {
     depthEl.textContent = `${siteDepth.toFixed(2)} m`;
-    depthEl.style.color = siteDepth > 0 ? "#fecdd3" : "#86efac";
+    depthEl.style.color = siteDepth > 0 ? "#fecdd3" : "#B5C468";
   }
 
   const plotEl = document.getElementById("sim-parcel-pct");
   if (plotEl) {
     plotEl.textContent = `${parcelPct.toFixed(1)}%`;
-    plotEl.style.color = parcelPct > 15 ? "#fecdd3" : parcelPct > 0 ? "#fde68a" : "#86efac";
+    plotEl.style.color = parcelPct > 15 ? "#fecdd3" : parcelPct > 0 ? "#C2B89D" : "#B5C468";
   }
 
   const sim500El = document.getElementById("sim-500m-pct");
@@ -2220,10 +2278,10 @@ function undoDrawingPoint() {
 function renderDrawingPreview() {
   if (state.drawTempGroup) state.drawTempGroup.clearLayers();
   for (const pt of state.drawPoints) {
-    L.circleMarker(pt, { radius: 5, color: "#10b981", fillColor: "#fff", fillOpacity: 1 }).addTo(state.drawTempGroup);
+    L.circleMarker(pt, { radius: 5, color: "#B5C468", fillColor: "#FBFBF9", fillOpacity: 1 }).addTo(state.drawTempGroup);
   }
   if (state.drawPoints.length >= 2) {
-    L.polygon(state.drawPoints, { color: "#10b981", dashArray: "4 4", fillOpacity: 0.22 }).addTo(state.drawTempGroup);
+    L.polygon(state.drawPoints, { color: "#B5C468", dashArray: "4 4", fillColor: "#284D09", fillOpacity: 0.25 }).addTo(state.drawTempGroup);
   }
   updateDrawingStatus();
 }
