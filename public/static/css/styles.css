@@ -1043,8 +1043,8 @@ textarea,
 .hud-quick-sites {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px;
+  gap: 2px;
+  padding: 1.5px;
   border-radius: 999px;
   background: rgba(2, 2, 2, 0.72);
   border: 1px solid rgba(194, 184, 157, 0.16);
@@ -1055,11 +1055,11 @@ textarea,
   background: transparent;
   color: var(--ink-muted);
   border-radius: 999px;
-  height: 22px;
-  min-width: 24px;
-  padding: 0 6px;
+  height: 19px;
+  min-width: 21px;
+  padding: 0 4.5px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
   cursor: pointer;
   transition: all var(--t-micro) var(--ease-enter);
@@ -1074,27 +1074,27 @@ textarea,
   background: linear-gradient(135deg, #284D09 0%, #3E6D15 100%);
   border-color: rgba(144, 151, 83, 0.75);
   color: var(--gx-ivory);
-  box-shadow: 0 0 12px rgba(144, 151, 83, 0.35);
+  box-shadow: 0 0 10px rgba(144, 151, 83, 0.35);
 }
 
 .hud-risk-cluster {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .hud-risk-ring {
   position: relative;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 
 .hud-risk-ring svg {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   transform: rotate(-90deg);
 }
 
@@ -1114,32 +1114,32 @@ textarea,
 
 .hud-risk-num {
   position: absolute;
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 700;
   color: var(--gx-ivory);
 }
 
-/* Floating Glass Map HUDs — Compact GolfX Telemetry Flight Deck */
+/* Floating Glass Map HUDs — Micro GolfX Telemetry Flight Deck */
 .map-hud-top {
   position: absolute;
-  top: 10px;
-  left: calc(var(--left-w) + 14px);
-  right: 54px;
+  top: 8px;
+  left: calc(var(--left-w) + 12px);
+  right: 52px;
   z-index: 900;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
   pointer-events: none;
   transition: left var(--t-move) var(--ease-enter), right var(--t-move) var(--ease-enter);
 }
 
 .workspace.left-collapsed .map-hud-top {
-  left: 14px;
+  left: 12px;
 }
 
 .workspace.right-open .map-hud-top {
-  right: calc(var(--right-w) + 54px);
+  right: calc(var(--right-w) + 52px);
 }
 
 .map-hud-top-row {
@@ -1147,7 +1147,7 @@ textarea,
   width: 100%;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -1156,16 +1156,16 @@ textarea,
   overflow: hidden;
   pointer-events: auto;
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 3px 8px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   backdrop-filter: blur(22px) saturate(145%);
   -webkit-backdrop-filter: blur(22px) saturate(145%);
-  background: rgba(8, 10, 7, 0.84);
+  background: rgba(8, 10, 7, 0.85);
   border: 1px solid rgba(194, 184, 157, 0.18);
   box-shadow:
-    0 12px 28px rgba(2, 2, 2, 0.58),
+    0 10px 24px rgba(2, 2, 2, 0.56),
     inset 0 1px 0 rgba(251, 251, 249, 0.14),
     inset 0 -1px 0 rgba(2, 2, 2, 0.45);
   transition: transform var(--t-base) var(--ease-enter), background var(--t-base) var(--ease-enter), box-shadow var(--t-base) var(--ease-enter);
@@ -1173,52 +1173,59 @@ textarea,
 
 .hud-actions-pill {
   border-radius: 999px;
-  padding: 4px 8px;
-  gap: 5px;
+  padding: 3px 6px;
+  gap: 4px;
 }
 
 .hud-actions-pill .btn-sm {
-  min-height: 26px;
-  padding: 0 9px;
-  font-size: 11px;
+  min-height: 22px;
+  padding: 0 7px;
+  font-size: 10px;
+  gap: 4px;
+}
+
+.hud-actions-pill .btn-sm svg {
+  width: 11px;
+  height: 11px;
 }
 
 .hud-actions-pill .uhd-badge {
-  padding: 2.5px 7px;
-  font-size: 9.5px;
+  padding: 2px 6px;
+  font-size: 8.5px;
+  gap: 4px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .hud-pill:hover {
-    background: rgba(12, 15, 10, 0.90);
+    background: rgba(12, 15, 10, 0.92);
     border-color: rgba(194, 184, 157, 0.34);
     box-shadow:
-      0 18px 42px rgba(2, 2, 2, 0.65),
+      0 14px 32px rgba(2, 2, 2, 0.65),
       inset 0 1px 0 rgba(251, 251, 249, 0.22);
   }
 }
 
 .hud-site-pill {
-  border-radius: 14px;
-  padding: 5px 11px;
-  gap: 9px;
+  border-radius: 12px;
+  padding: 3.5px 8px;
+  gap: 7px;
   max-width: 100%;
 }
 
 .hud-site-pill .badge {
-  padding: 2px 7px;
-  font-size: 10px;
+  padding: 1.5px 6px;
+  font-size: 9px;
 }
 
 .hud-nav-cluster {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .hud-mini-btn {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   border: 1px solid rgba(194, 184, 157, 0.18);
   background: rgba(20, 22, 16, 0.80);
@@ -1226,15 +1233,15 @@ textarea,
   display: inline-grid;
   place-items: center;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   box-shadow: inset 0 1px 0 rgba(251, 251, 249, 0.10);
   transition: background-color var(--t-micro) var(--ease-enter), border-color var(--t-micro) var(--ease-enter), transform var(--t-micro) var(--ease-enter), color var(--t-micro) var(--ease-enter);
 }
 
 .hud-mini-btn svg {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
 }
 
 .hud-mini-btn:hover {
@@ -1254,29 +1261,31 @@ textarea,
 
 .hud-site-title {
   font-weight: 700;
-  font-size: 12px;
+  font-size: 11px;
   letter-spacing: -0.015em;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 230px;
+  max-width: 168px;
+  line-height: 1.2;
 }
 
 .hud-site-meta-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-wrap: nowrap;
+  margin-top: 1px;
 }
 
 .hud-site-sub {
-  font-size: 10px;
+  font-size: 9.5px;
   color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 195px;
+  max-width: 124px;
 }
 
 .hud-copy-btn {
@@ -1284,12 +1293,12 @@ textarea,
   background: rgba(20, 22, 16, 0.75);
   color: var(--ink-secondary);
   border-radius: 999px;
-  min-height: 18px;
-  padding: 0 6px;
+  min-height: 16px;
+  padding: 0 5px;
   display: inline-flex;
   align-items: center;
   font-family: inherit;
-  font-size: 9.5px;
+  font-size: 8.5px;
   font-weight: 600;
   cursor: pointer;
   flex-shrink: 0;
@@ -1310,14 +1319,14 @@ textarea,
 
 .hud-divider {
   width: 1px;
-  height: 20px;
+  height: 16px;
   background: rgba(194, 184, 157, 0.18);
 }
 
 .hud-metrics-pair {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .hud-kv {
@@ -1326,24 +1335,27 @@ textarea,
 }
 
 .hud-k {
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: var(--ink-muted);
   text-transform: uppercase;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 
 .hud-v {
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--gx-ivory);
-  line-height: 1.25;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
-.hud-actions-pill {
-  gap: 6px;
+.hud-kv-weather .hud-v {
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Plot Tracing Bar */
@@ -1482,10 +1494,11 @@ textarea,
   position: relative;
   overflow: hidden;
   pointer-events: auto;
-  border-radius: 14px;
-  padding: 6px 10px;
-  width: 100%;
-  max-width: 370px;
+  border-radius: 12px;
+  padding: 5px 9px;
+  width: fit-content;
+  min-width: 300px;
+  max-width: calc(100vw - 24px);
   contain: layout style;
   transform: translateZ(0);
   will-change: transform;
@@ -1498,7 +1511,7 @@ textarea,
   );
   border: 1px solid rgba(194, 184, 157, 0.20);
   box-shadow:
-    0 16px 36px rgba(2, 2, 2, 0.70),
+    0 14px 32px rgba(2, 2, 2, 0.70),
     inset 0 1px 0 rgba(251, 251, 249, 0.16),
     inset 0 -1px 0 rgba(40, 77, 9, 0.28);
   transition:
@@ -1558,7 +1571,7 @@ textarea,
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
   flex-wrap: nowrap;
 }
 
@@ -1571,25 +1584,26 @@ textarea,
 }
 
 .sim-title {
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
   color: var(--ink);
   white-space: nowrap;
 }
 
 .sim-desc {
-  font-size: 10px;
+  font-size: 9px;
   color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 145px;
 }
 
 .sim-header-right {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
@@ -1600,41 +1614,41 @@ textarea,
 }
 
 .depth-dot {
-  width: 5px;
-  height: 5px;
+  width: 4.5px;
+  height: 4.5px;
   border-radius: 1.5px;
 }
 
 .sim-surge-badge {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #ffffff;
   background: var(--surge-bg);
   border: 1px solid var(--surge-tint);
-  padding: 1px 6px;
+  padding: 0.5px 5.5px;
   border-radius: 999px;
   backdrop-filter: blur(8px) saturate(180%);
   -webkit-backdrop-filter: blur(8px) saturate(180%);
   box-shadow:
     inset 0 1px 0 oklch(0.99 0.015 215 / 0.40),
-    0 0 10px var(--surge-bg);
+    0 0 8px var(--surge-bg);
   transition: --surge-tint 280ms var(--ease-enter), --surge-bg 280ms var(--ease-enter), box-shadow 280ms var(--ease-enter);
 }
 
 .sim-slider-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .sim-slider-row .hud-mini-btn {
-  width: 19px;
-  height: 19px;
-  font-size: 10.5px;
+  width: 17px;
+  height: 17px;
+  font-size: 10px;
 }
 
 .sim-bound {
-  font-size: 9px;
+  font-size: 8.5px;
   color: var(--ink-muted);
   font-weight: 500;
 }
@@ -1644,7 +1658,7 @@ textarea,
   -webkit-appearance: none;
   appearance: none;
   flex: 1;
-  height: 4px;
+  height: 3.5px;
   border-radius: 999px;
   cursor: pointer;
   will-change: transform;
@@ -1662,12 +1676,12 @@ textarea,
 .surge-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--gx-ivory);
   border: 2px solid var(--surge-tint);
-  box-shadow: 0 2px 6px rgba(2, 2, 2, 0.70), 0 0 8px var(--surge-tint);
+  box-shadow: 0 1px 5px rgba(2, 2, 2, 0.70), 0 0 6px var(--surge-tint);
   transition: transform var(--t-micro) var(--ease-enter), border-color 240ms var(--ease-enter);
 }
 
@@ -1676,12 +1690,12 @@ textarea,
 }
 
 .surge-range::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--gx-ivory);
   border: 2px solid var(--surge-tint);
-  box-shadow: 0 2px 6px rgba(2, 2, 2, 0.70);
+  box-shadow: 0 1px 5px rgba(2, 2, 2, 0.70);
 }
 
 .preset-row {
@@ -1690,8 +1704,8 @@ textarea,
   justify-content: space-between;
   gap: 5px;
   flex-wrap: nowrap;
-  margin-top: 5px;
-  padding-top: 5px;
+  margin-top: 4px;
+  padding-top: 4px;
   border-top: 1px solid rgba(194, 184, 157, 0.14);
 }
 
@@ -1710,9 +1724,9 @@ textarea,
   border: 1px solid transparent !important;
   background: transparent !important;
   border-radius: 999px !important;
-  padding: 1px 5.5px !important;
-  min-height: 19px !important;
-  font-size: 9.5px !important;
+  padding: 1px 4.5px !important;
+  min-height: 17px !important;
+  font-size: 9px !important;
   font-weight: 600 !important;
   color: var(--ink-muted) !important;
   box-shadow: none !important;
@@ -1730,15 +1744,15 @@ textarea,
   border-color: rgba(144, 151, 83, 0.75) !important;
   box-shadow:
     inset 0 1px 0 rgba(251, 251, 249, 0.25),
-    0 2px 8px rgba(40, 77, 9, 0.45) !important;
+    0 2px 6px rgba(40, 77, 9, 0.45) !important;
   font-weight: 700 !important;
 }
 
 .sim-live-stats {
   display: flex;
   align-items: center;
-  gap: 3px;
-  font-size: 9.5px;
+  gap: 2.5px;
+  font-size: 9px;
   color: var(--ink-secondary);
   flex-wrap: nowrap;
   flex-shrink: 0;
@@ -1747,8 +1761,8 @@ textarea,
 .sim-stat-item {
   display: inline-flex;
   align-items: center;
-  gap: 2.5px;
-  padding: 1.5px 5px;
+  gap: 2px;
+  padding: 1px 4.5px;
   background: rgba(18, 20, 15, 0.75);
   border: 1px solid rgba(194, 184, 157, 0.14);
   border-radius: 999px;
