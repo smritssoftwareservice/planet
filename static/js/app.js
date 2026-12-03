@@ -429,24 +429,70 @@ function getHoverPopup() {
 function syncOverlayImageLayer() {
   if (!map || !state.mapStyleLoaded) return;
   const ov = state.geoData.overlay;
-  if (map.getLayer("overlay-raster-layer")) map.removeLayer("overlay-raster-layer");
-  if (map.getSource("overlay-raster-source")) map.removeSource("overlay-raster-source");
-  if (!ov || !ov.url || !ov.coordinates) return;
-  const beforeId = map.getLayer("water-fill") ? "water-fill" : undefined;
-  map.addSource("overlay-raster-source", {
-    type: "image",
-    url: ov.url,
-    coordinates: ov.coordinates,
-  });
-  map.addLayer(
-    {
-      id: "overlay-raster-layer",
-      type: "raster",
-      source: "overlay-raster-source",
-      paint: { "raster-opacity": 0.72, "raster-fade-duration": 150 },
-    },
-    beforeId
-  );
+  try {
+    if (map.getLayer("hillshade-3d")) {
+      map.setPaintProperty(
+        "hillshade-3d",
+        "hillshade-exaggeration",
+        state.layers.relief ? 0.72 : 0.25
+      );
+    }
+    if (!ov || !ov.url || !ov.coordinates) {
+      if (map.getLayer("overlay-raster-layer")) map.removeLayer("overlay-raster-layer");
+      if (map.getSource("overlay-raster-source")) map.removeSource("overlay-raster-source");
+      return;
+    }
+    const existingSrc = map.getSource("overlay-raster-source");
+    if (existingSrc && typeof existingSrc.updateImage === "function") {
+      existingSrc.updateImage({ url: ov.url, coordinates: ov.coordinates });
+      if (map.getLayer("overlay-raster-layer")) {
+        map.setLayoutProperty("overlay-raster-layer", "visibility", "visible");
+      }
+      return;
+    }
+    if (map.getLayer("overlay-raster-layer")) map.removeLayer("overlay-raster-layer");
+    if (map.getSource("overlay-raster-source")) map.removeSource("overlay-raster-source");
+    const beforeId = map.getLayer("water-fill") ? "water-fill" : undefined;
+    map.addSource("overlay-raster-source", {
+      type: "image",
+      url: ov.url,
+      coordinates: ov.coordinates,
+    });
+    map.addLayer(
+      {
+        id: "overlay-raster-layer",
+        type: "raster",
+        source: "overlay-raster-source",
+        paint: { "raster-opacity": 0.78, "raster-fade-duration": 120 },
+      },
+      beforeId
+    );
+  } catch (err) {
+    console.warn("Overlay raster layer sync error:", err);
+  }
+}
+
+function setMapLayersVisibility(layerIds, visible) {
+  if (!map || !state.mapStyleLoaded) return;
+  const vis = visible ? "visible" : "none";
+  for (const id of layerIds) {
+    if (map.getLayer(id)) {
+      map.setLayoutProperty(id, "visibility", vis);
+    }
+  }
+}
+
+function syncAllLayerVisibilities() {
+  if (!map || !state.mapStyleLoaded) return;
+  setMapLayersVisibility(["contours-minor", "contours-major", "contours-labels"], state.layers.contours);
+  setMapLayersVisibility(["flood-fill"], state.layers.flood);
+  setMapLayersVisibility(["water-fill", "water-outline", "water-line"], state.layers.water);
+  setMapLayersVisibility(["buffers-line"], state.layers.buffers);
+  setMapLayersVisibility(["parcel-fill", "parcel-outline"], state.layers.parcel);
+  setMapLayersVisibility(["parcel-extrusion"], state.layers.parcel && state.is3D);
+  if (map.getLayer("hillshade-3d")) {
+    map.setPaintProperty("hillshade-3d", "hillshade-exaggeration", state.layers.relief ? 0.72 : 0.25);
+  }
 }
 
 function bindLayerHoverEvents() {
@@ -494,7 +540,12 @@ function bindLayerHoverEvents() {
 }
 
 function syncTerrainAndLayers() {
-  if (!map || !map.isStyleLoaded()) return;
+  if (!map) return;
+  try {
+    if (!map.getStyle()) return;
+  } catch {
+    return;
+  }
   state.mapStyleLoaded = true;
 
   try {
@@ -717,6 +768,7 @@ function syncTerrainAndLayers() {
   }
 
   syncOverlayImageLayer();
+  syncAllLayerVisibilities();
   bindLayerHoverEvents();
 }
 
@@ -766,6 +818,16 @@ function initMap() {
   map.on("style.load", () => {
     syncTerrainAndLayers();
   });
+
+  map.on("load", () => {
+    if (!state.mapStyleLoaded || !map.getSource("water-source")) {
+      syncTerrainAndLayers();
+    }
+  });
+
+  if (map.isStyleLoaded()) {
+    syncTerrainAndLayers();
+  }
 
   map.on("error", (ev) => {
     const msg = String(ev?.error?.message || "");
@@ -2281,13 +2343,8 @@ function circleGeoJsonFeature(lat, lon, radiusM, props = {}) {
 }
 
 async function loadHydrologyLayer(siteId) {
-  state.geoData.water = EMPTY_FC;
-  if (!state.layers.water || !siteId) {
-    if (map && state.mapStyleLoaded && map.getSource("water-source")) {
-      map.getSource("water-source").setData(EMPTY_FC);
-    }
-    return;
-  }
+  syncAllLayerVisibilities();
+  if (!state.layers.water || !siteId) return;
   try {
     let gj = null;
     try {
@@ -2300,24 +2357,24 @@ async function loadHydrologyLayer(siteId) {
     if (map && state.mapStyleLoaded && map.getSource("water-source")) {
       map.getSource("water-source").setData(gj);
     }
+    syncAllLayerVisibilities();
   } catch (err) {
     console.warn("Hydrology layer load error:", err);
   }
 }
 
 async function loadContoursLayer(siteId) {
-  state.geoData.contours = EMPTY_FC;
-  if (!state.layers.contours || !siteId) {
-    if (map && state.mapStyleLoaded && map.getSource("contours-source")) {
-      map.getSource("contours-source").setData(EMPTY_FC);
-    }
-    return;
-  }
+  syncAllLayerVisibilities();
+  if (!state.layers.contours || !siteId) return;
   try {
     let gj = null;
-    try {
-      gj = await apiJson(`/data/layers/${siteId}_contours.json`);
-    } catch {
+    if (Math.abs((state.contourInterval || 1.0) - 1.0) < 0.05) {
+      try {
+        gj = await apiJson(`/data/layers/${siteId}_contours.json`);
+      } catch {
+        gj = await apiJson(`/api/sites/${siteId}/contours?interval=${state.contourInterval}&radius=1300`);
+      }
+    } else {
       gj = await apiJson(`/api/sites/${siteId}/contours?interval=${state.contourInterval}&radius=1300`);
     }
     if (!gj || !Array.isArray(gj.features)) return;
@@ -2325,19 +2382,15 @@ async function loadContoursLayer(siteId) {
     if (map && state.mapStyleLoaded && map.getSource("contours-source")) {
       map.getSource("contours-source").setData(gj);
     }
+    syncAllLayerVisibilities();
   } catch (err) {
     console.warn("Contours layer load error:", err);
   }
 }
 
 async function loadFloodLayer(siteId) {
-  state.geoData.flood = EMPTY_FC;
-  if (!siteId) {
-    if (map && state.mapStyleLoaded && map.getSource("flood-source")) {
-      map.getSource("flood-source").setData(EMPTY_FC);
-    }
-    return;
-  }
+  syncAllLayerVisibilities();
+  if (!siteId) return;
 
   let data = null;
   const surgeStr = `${state.surgeM.toFixed(1)}`.replace(".", "_");
@@ -2385,26 +2438,29 @@ async function loadFloodLayer(siteId) {
   if (sim500El) animateNumber(sim500El, m.pct_inundated_500m, "%", 1);
   updateMapA11ySummary(m);
 
-  const fc = (state.layers.flood && data && Array.isArray(data.features)) ? data : EMPTY_FC;
-  state.geoData.flood = fc;
-  if (map && state.mapStyleLoaded && map.getSource("flood-source")) {
-    map.getSource("flood-source").setData(fc);
+  if (data && Array.isArray(data.features)) {
+    state.geoData.flood = data;
+    if (map && state.mapStyleLoaded && map.getSource("flood-source")) {
+      map.getSource("flood-source").setData(data);
+    }
   }
+  syncAllLayerVisibilities();
 }
 
 function renderBuffersAndParcel(d) {
+  const detail = d || state.activeDetail || state.sites.find((s) => s.id === state.activeSiteId);
   const bufferFeats = [];
-  if (state.layers.buffers && d && Number.isFinite(d.lat) && Number.isFinite(d.lon)) {
-    bufferFeats.push(circleGeoJsonFeature(d.lat, d.lon, 250, { color: "#FBFBF9", weight: 1.1, opacity: 0.65 }));
-    bufferFeats.push(circleGeoJsonFeature(d.lat, d.lon, 500, { color: "#C2B89D", weight: 1.0, opacity: 0.55 }));
+  if (detail && Number.isFinite(detail.lat) && Number.isFinite(detail.lon)) {
+    bufferFeats.push(circleGeoJsonFeature(detail.lat, detail.lon, 250, { color: "#FBFBF9", weight: 1.1, opacity: 0.65 }));
+    bufferFeats.push(circleGeoJsonFeature(detail.lat, detail.lon, 500, { color: "#C2B89D", weight: 1.0, opacity: 0.55 }));
 
-    const nw = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody;
+    const nw = detail.proximity?.nearest_major_lake || detail.proximity?.nearest_waterbody;
     if (nw && nw.closest_point && Number.isFinite(nw.closest_point.lat) && Number.isFinite(nw.closest_point.lon)) {
       bufferFeats.push(circleGeoJsonFeature(nw.closest_point.lat, nw.closest_point.lon, 30, { color: "#f43f5e", weight: 1.6, opacity: 0.88 }));
       bufferFeats.push(circleGeoJsonFeature(nw.closest_point.lat, nw.closest_point.lon, 75, { color: "#C2B89D", weight: 1.5, opacity: 0.85 }));
     }
 
-    const nd = d.proximity?.nearest_drain;
+    const nd = detail.proximity?.nearest_drain;
     if (nd && nd.closest_point && Number.isFinite(nd.closest_point.lat) && Number.isFinite(nd.closest_point.lon)) {
       bufferFeats.push(circleGeoJsonFeature(nd.closest_point.lat, nd.closest_point.lon, 25, { color: "#38bdf8", weight: 1.5, opacity: 0.88 }));
     }
@@ -2415,8 +2471,8 @@ function renderBuffersAndParcel(d) {
   }
 
   let parcelFc = EMPTY_FC;
-  if (state.layers.parcel && d?.parcel?.geometry) {
-    const g = d.parcel.geometry;
+  if (detail?.parcel?.geometry) {
+    const g = detail.parcel.geometry;
     if (g.type === "FeatureCollection") parcelFc = g;
     else if (g.type === "Feature") parcelFc = { type: "FeatureCollection", features: [g] };
     else parcelFc = { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: g }] };
@@ -2425,19 +2481,25 @@ function renderBuffersAndParcel(d) {
   if (map && state.mapStyleLoaded && map.getSource("parcel-source")) {
     map.getSource("parcel-source").setData(parcelFc);
   }
+  syncAllLayerVisibilities();
 }
 
 function syncRasterOverlay(d) {
+  const detail = d || state.activeDetail || state.sites.find((s) => s.id === state.activeSiteId);
   const mode = state.layers.hand ? "hand" : state.layers.relief ? "relief" : null;
-  if (!mode || !d || !Array.isArray(d.overlay_bounds) || d.overlay_bounds.length < 2) {
+  if (!mode || !detail) {
     state.geoData.overlay = null;
   } else {
-    const south = Number(d.overlay_bounds[0][0]);
-    const west = Number(d.overlay_bounds[0][1]);
-    const north = Number(d.overlay_bounds[1][0]);
-    const east = Number(d.overlay_bounds[1][1]);
+    const siteId = detail.id || state.activeSiteId || "site_1";
+    const bounds = (Array.isArray(detail.overlay_bounds) && detail.overlay_bounds.length >= 2)
+      ? detail.overlay_bounds
+      : [[(detail.lat ?? 13.18) - 0.0135, (detail.lon ?? 77.60) - 0.0135], [(detail.lat ?? 13.18) + 0.0135, (detail.lon ?? 77.60) + 0.0135]];
+    const south = Number(bounds[0][0]);
+    const west = Number(bounds[0][1]);
+    const north = Number(bounds[1][0]);
+    const east = Number(bounds[1][1]);
     state.geoData.overlay = {
-      url: `/overlays/${d.id}_${mode}.png`,
+      url: `/overlays/${siteId}_${mode}.png`,
       coordinates: [
         [west, north],
         [east, north],
@@ -2447,6 +2509,8 @@ function syncRasterOverlay(d) {
     };
   }
   syncOverlayImageLayer();
+  syncAllLayerVisibilities();
+  if (map) map.triggerRepaint();
 }
 
 function syncSurgeColorMotion(surgeM) {
@@ -3093,7 +3157,10 @@ function bindUIEvents() {
     lyrContours.checked = Boolean(state.layers.contours);
     lyrContours.addEventListener("change", (e) => {
       state.layers.contours = e.target.checked;
-      loadContoursLayer(state.activeSiteId);
+      syncAllLayerVisibilities();
+      if (state.layers.contours && (!state.geoData.contours?.features?.length)) {
+        loadContoursLayer(state.activeSiteId);
+      }
     });
   }
   const lyrFlood = document.getElementById("lyr-flood");
@@ -3101,7 +3168,10 @@ function bindUIEvents() {
     lyrFlood.checked = Boolean(state.layers.flood);
     lyrFlood.addEventListener("change", (e) => {
       state.layers.flood = e.target.checked;
-      loadFloodLayer(state.activeSiteId);
+      syncAllLayerVisibilities();
+      if (state.layers.flood && (!state.geoData.flood?.features?.length)) {
+        loadFloodLayer(state.activeSiteId);
+      }
     });
   }
   const lyrWater = document.getElementById("lyr-water");
@@ -3109,7 +3179,10 @@ function bindUIEvents() {
     lyrWater.checked = Boolean(state.layers.water);
     lyrWater.addEventListener("change", (e) => {
       state.layers.water = e.target.checked;
-      loadHydrologyLayer(state.activeSiteId);
+      syncAllLayerVisibilities();
+      if (state.layers.water && (!state.geoData.water?.features?.length)) {
+        loadHydrologyLayer(state.activeSiteId);
+      }
     });
   }
   const lyrBuffers = document.getElementById("lyr-buffers");
@@ -3117,7 +3190,10 @@ function bindUIEvents() {
     lyrBuffers.checked = Boolean(state.layers.buffers);
     lyrBuffers.addEventListener("change", (e) => {
       state.layers.buffers = e.target.checked;
-      if (state.activeDetail) renderBuffersAndParcel(state.activeDetail);
+      syncAllLayerVisibilities();
+      if (state.layers.buffers && (!state.geoData.buffers?.features?.length)) {
+        renderBuffersAndParcel(state.activeDetail);
+      }
     });
   }
   const lyrParcel = document.getElementById("lyr-parcel");
@@ -3125,7 +3201,10 @@ function bindUIEvents() {
     lyrParcel.checked = Boolean(state.layers.parcel);
     lyrParcel.addEventListener("change", (e) => {
       state.layers.parcel = e.target.checked;
-      if (state.activeDetail) renderBuffersAndParcel(state.activeDetail);
+      syncAllLayerVisibilities();
+      if (state.layers.parcel && (!state.geoData.parcel?.features?.length)) {
+        renderBuffersAndParcel(state.activeDetail);
+      }
     });
   }
   const lyrRelief = document.getElementById("lyr-relief");
@@ -3138,7 +3217,7 @@ function bindUIEvents() {
         const h = document.getElementById("lyr-hand");
         if (h) h.checked = false;
       }
-      if (state.activeDetail) syncRasterOverlay(state.activeDetail);
+      syncRasterOverlay(state.activeDetail);
     });
   }
   const lyrHand = document.getElementById("lyr-hand");
@@ -3151,7 +3230,7 @@ function bindUIEvents() {
         const r = document.getElementById("lyr-relief");
         if (r) r.checked = false;
       }
-      if (state.activeDetail) syncRasterOverlay(state.activeDetail);
+      syncRasterOverlay(state.activeDetail);
     });
   }
 
