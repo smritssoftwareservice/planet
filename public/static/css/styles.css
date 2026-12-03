@@ -1055,11 +1055,11 @@ textarea,
   background: transparent;
   color: var(--ink-muted);
   border-radius: 999px;
-  height: 26px;
-  min-width: 30px;
-  padding: 0 8px;
+  height: 22px;
+  min-width: 24px;
+  padding: 0 6px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   cursor: pointer;
   transition: all var(--t-micro) var(--ease-enter);
@@ -1080,19 +1080,21 @@ textarea,
 .hud-risk-cluster {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .hud-risk-ring {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 
 .hud-risk-ring svg {
+  width: 26px;
+  height: 26px;
   transform: rotate(-90deg);
 }
 
@@ -1112,32 +1114,32 @@ textarea,
 
 .hud-risk-num {
   position: absolute;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   color: var(--gx-ivory);
 }
 
-/* Floating Glass Map HUDs — GolfX Telemetry Flight Deck */
+/* Floating Glass Map HUDs — Compact GolfX Telemetry Flight Deck */
 .map-hud-top {
   position: absolute;
-  top: 14px;
-  left: calc(var(--left-w) + 18px);
-  right: 56px;
+  top: 10px;
+  left: calc(var(--left-w) + 14px);
+  right: 54px;
   z-index: 900;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
   pointer-events: none;
   transition: left var(--t-move) var(--ease-enter), right var(--t-move) var(--ease-enter);
 }
 
 .workspace.left-collapsed .map-hud-top {
-  left: 18px;
+  left: 14px;
 }
 
 .workspace.right-open .map-hud-top {
-  right: calc(var(--right-w) + 56px);
+  right: calc(var(--right-w) + 54px);
 }
 
 .map-hud-top-row {
@@ -1145,7 +1147,7 @@ textarea,
   width: 100%;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -1154,16 +1156,16 @@ textarea,
   overflow: hidden;
   pointer-events: auto;
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 4px 10px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   backdrop-filter: blur(22px) saturate(145%);
   -webkit-backdrop-filter: blur(22px) saturate(145%);
-  background: rgba(8, 10, 7, 0.82);
+  background: rgba(8, 10, 7, 0.84);
   border: 1px solid rgba(194, 184, 157, 0.18);
   box-shadow:
-    0 14px 36px rgba(2, 2, 2, 0.60),
+    0 12px 28px rgba(2, 2, 2, 0.58),
     inset 0 1px 0 rgba(251, 251, 249, 0.14),
     inset 0 -1px 0 rgba(2, 2, 2, 0.45);
   transition: transform var(--t-base) var(--ease-enter), background var(--t-base) var(--ease-enter), box-shadow var(--t-base) var(--ease-enter);
@@ -1171,8 +1173,19 @@ textarea,
 
 .hud-actions-pill {
   border-radius: 999px;
-  padding: 6px 10px;
-  gap: 8px;
+  padding: 4px 8px;
+  gap: 5px;
+}
+
+.hud-actions-pill .btn-sm {
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.hud-actions-pill .uhd-badge {
+  padding: 2.5px 7px;
+  font-size: 9.5px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1186,21 +1199,26 @@ textarea,
 }
 
 .hud-site-pill {
-  border-radius: 20px;
-  padding: 8px 16px;
-  gap: 14px;
+  border-radius: 14px;
+  padding: 5px 11px;
+  gap: 9px;
   max-width: 100%;
+}
+
+.hud-site-pill .badge {
+  padding: 2px 7px;
+  font-size: 10px;
 }
 
 .hud-nav-cluster {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .hud-mini-btn {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
   border: 1px solid rgba(194, 184, 157, 0.18);
   background: rgba(20, 22, 16, 0.80);
@@ -1208,10 +1226,15 @@ textarea,
   display: inline-grid;
   place-items: center;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 600;
   box-shadow: inset 0 1px 0 rgba(251, 251, 249, 0.10);
   transition: background-color var(--t-micro) var(--ease-enter), border-color var(--t-micro) var(--ease-enter), transform var(--t-micro) var(--ease-enter), color var(--t-micro) var(--ease-enter);
+}
+
+.hud-mini-btn svg {
+  width: 12px;
+  height: 12px;
 }
 
 .hud-mini-btn:hover {
@@ -1231,21 +1254,29 @@ textarea,
 
 .hud-site-title {
   font-weight: 700;
-  font-size: 14px;
-  letter-spacing: -0.02em;
+  font-size: 12px;
+  letter-spacing: -0.015em;
   color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 230px;
 }
 
 .hud-site-meta-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 5px;
+  flex-wrap: nowrap;
 }
 
 .hud-site-sub {
-  font-size: 11.5px;
+  font-size: 10px;
   color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 195px;
 }
 
 .hud-copy-btn {
@@ -1253,14 +1284,15 @@ textarea,
   background: rgba(20, 22, 16, 0.75);
   color: var(--ink-secondary);
   border-radius: 999px;
-  min-height: 22px;
-  padding: 1px 9px;
+  min-height: 18px;
+  padding: 0 6px;
   display: inline-flex;
   align-items: center;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
   box-shadow: inset 0 1px 0 rgba(251, 251, 249, 0.10);
   transition: border-color var(--t-micro) var(--ease-enter), color var(--t-micro) var(--ease-enter), box-shadow var(--t-micro) var(--ease-enter);
 }
@@ -1278,14 +1310,14 @@ textarea,
 
 .hud-divider {
   width: 1px;
-  height: 28px;
+  height: 20px;
   background: rgba(194, 184, 157, 0.18);
 }
 
 .hud-metrics-pair {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
 }
 
 .hud-kv {
@@ -1294,18 +1326,20 @@ textarea,
 }
 
 .hud-k {
-  font-size: 10px;
+  font-size: 8.5px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--ink-muted);
   text-transform: uppercase;
+  line-height: 1.1;
 }
 
 .hud-v {
-  font-size: 14px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--gx-ivory);
+  line-height: 1.25;
 }
 
 .hud-actions-pill {
@@ -1425,9 +1459,9 @@ textarea,
 /* Bottom Glass Flood Simulator with GolfX Capsule Flight-Deck */
 .map-hud-bottom {
   position: absolute;
-  left: calc(var(--left-w) + 18px);
-  right: 18px;
-  bottom: 16px;
+  left: calc(var(--left-w) + 14px);
+  right: 14px;
+  bottom: 12px;
   z-index: 900;
   pointer-events: none;
   display: flex;
@@ -1437,26 +1471,26 @@ textarea,
 }
 
 .workspace.left-collapsed .map-hud-bottom {
-  left: 18px;
+  left: 14px;
 }
 
 .workspace.right-open .map-hud-bottom {
-  right: calc(var(--right-w) + 18px);
+  right: calc(var(--right-w) + 14px);
 }
 
 .sim-console {
   position: relative;
   overflow: hidden;
   pointer-events: auto;
-  border-radius: 20px;
-  padding: 10px 15px;
+  border-radius: 14px;
+  padding: 6px 10px;
   width: 100%;
-  max-width: 492px;
+  max-width: 370px;
   contain: layout style;
   transform: translateZ(0);
   will-change: transform;
-  backdrop-filter: blur(24px) saturate(145%);
-  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
   background: linear-gradient(
     180deg,
     rgba(12, 15, 10, 0.88) 0%,
@@ -1464,7 +1498,7 @@ textarea,
   );
   border: 1px solid rgba(194, 184, 157, 0.20);
   box-shadow:
-    0 20px 46px rgba(2, 2, 2, 0.72),
+    0 16px 36px rgba(2, 2, 2, 0.70),
     inset 0 1px 0 rgba(251, 251, 249, 0.16),
     inset 0 -1px 0 rgba(40, 77, 9, 0.28);
   transition:
@@ -1523,21 +1557,21 @@ textarea,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
+  gap: 6px;
+  margin-bottom: 4px;
   flex-wrap: nowrap;
 }
 
 .sim-title-group {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   overflow: hidden;
 }
 
 .sim-title {
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--ink);
@@ -1545,8 +1579,8 @@ textarea,
 }
 
 .sim-desc {
-  font-size: 11px;
-  color: var(--ink-secondary);
+  font-size: 10px;
+  color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1555,52 +1589,52 @@ textarea,
 .sim-header-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
 .sim-depth-chips {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .depth-dot {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 1.5px;
 }
 
 .sim-surge-badge {
-  font-size: 11.5px;
+  font-size: 10px;
   font-weight: 700;
   color: #ffffff;
   background: var(--surge-bg);
   border: 1px solid var(--surge-tint);
-  padding: 1.5px 8px;
+  padding: 1px 6px;
   border-radius: 999px;
   backdrop-filter: blur(8px) saturate(180%);
   -webkit-backdrop-filter: blur(8px) saturate(180%);
   box-shadow:
     inset 0 1px 0 oklch(0.99 0.015 215 / 0.40),
-    0 0 12px var(--surge-bg);
+    0 0 10px var(--surge-bg);
   transition: --surge-tint 280ms var(--ease-enter), --surge-bg 280ms var(--ease-enter), box-shadow 280ms var(--ease-enter);
 }
 
 .sim-slider-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .sim-slider-row .hud-mini-btn {
-  width: 22px;
-  height: 22px;
-  font-size: 11px;
+  width: 19px;
+  height: 19px;
+  font-size: 10.5px;
 }
 
 .sim-bound {
-  font-size: 10px;
+  font-size: 9px;
   color: var(--ink-muted);
   font-weight: 500;
 }
@@ -1610,7 +1644,7 @@ textarea,
   -webkit-appearance: none;
   appearance: none;
   flex: 1;
-  height: 5px;
+  height: 4px;
   border-radius: 999px;
   cursor: pointer;
   will-change: transform;
@@ -1628,12 +1662,12 @@ textarea,
 .surge-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   background: var(--gx-ivory);
-  border: 2.5px solid var(--surge-tint);
-  box-shadow: 0 2px 8px rgba(2, 2, 2, 0.70), 0 0 10px var(--surge-tint);
+  border: 2px solid var(--surge-tint);
+  box-shadow: 0 2px 6px rgba(2, 2, 2, 0.70), 0 0 8px var(--surge-tint);
   transition: transform var(--t-micro) var(--ease-enter), border-color 240ms var(--ease-enter);
 }
 
@@ -1642,22 +1676,22 @@ textarea,
 }
 
 .surge-range::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   background: var(--gx-ivory);
-  border: 2.5px solid var(--surge-tint);
-  box-shadow: 0 2px 8px rgba(2, 2, 2, 0.70);
+  border: 2px solid var(--surge-tint);
+  box-shadow: 0 2px 6px rgba(2, 2, 2, 0.70);
 }
 
 .preset-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 5px;
   flex-wrap: nowrap;
-  margin-top: 8px;
-  padding-top: 8px;
+  margin-top: 5px;
+  padding-top: 5px;
   border-top: 1px solid rgba(194, 184, 157, 0.14);
 }
 
@@ -1667,8 +1701,8 @@ textarea,
   background: rgba(2, 2, 2, 0.76);
   border: 1px solid rgba(194, 184, 157, 0.16);
   border-radius: 999px;
-  padding: 2px;
-  gap: 2px;
+  padding: 1.5px;
+  gap: 1px;
   flex-shrink: 0;
 }
 
@@ -1676,9 +1710,9 @@ textarea,
   border: 1px solid transparent !important;
   background: transparent !important;
   border-radius: 999px !important;
-  padding: 3px 8px !important;
-  min-height: 24px !important;
-  font-size: 11px !important;
+  padding: 1px 5.5px !important;
+  min-height: 19px !important;
+  font-size: 9.5px !important;
   font-weight: 600 !important;
   color: var(--ink-muted) !important;
   box-shadow: none !important;
@@ -1696,15 +1730,15 @@ textarea,
   border-color: rgba(144, 151, 83, 0.75) !important;
   box-shadow:
     inset 0 1px 0 rgba(251, 251, 249, 0.25),
-    0 2px 10px rgba(40, 77, 9, 0.45) !important;
+    0 2px 8px rgba(40, 77, 9, 0.45) !important;
   font-weight: 700 !important;
 }
 
 .sim-live-stats {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 10.5px;
+  gap: 3px;
+  font-size: 9.5px;
   color: var(--ink-secondary);
   flex-wrap: nowrap;
   flex-shrink: 0;
@@ -1713,8 +1747,8 @@ textarea,
 .sim-stat-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
+  gap: 2.5px;
+  padding: 1.5px 5px;
   background: rgba(18, 20, 15, 0.75);
   border: 1px solid rgba(194, 184, 157, 0.14);
   border-radius: 999px;
