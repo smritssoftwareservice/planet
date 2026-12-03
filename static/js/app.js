@@ -426,16 +426,17 @@ function getHoverPopup() {
   return hoverPopup;
 }
 
+function desiredHillshadeExaggeration() {
+  if (state.layers.relief) return 0.65;
+  return state.is3D ? 0.30 : 0.12;
+}
+
 function syncOverlayImageLayer() {
   if (!map || !state.mapStyleLoaded) return;
   const ov = state.geoData.overlay;
   try {
     if (map.getLayer("hillshade-3d")) {
-      map.setPaintProperty(
-        "hillshade-3d",
-        "hillshade-exaggeration",
-        state.layers.relief ? 0.72 : 0.25
-      );
+      map.setPaintProperty("hillshade-3d", "hillshade-exaggeration", desiredHillshadeExaggeration());
     }
     if (!ov || !ov.url || !ov.coordinates) {
       if (map.getLayer("overlay-raster-layer")) map.removeLayer("overlay-raster-layer");
@@ -491,7 +492,7 @@ function syncAllLayerVisibilities() {
   setMapLayersVisibility(["parcel-fill", "parcel-outline"], state.layers.parcel);
   setMapLayersVisibility(["parcel-extrusion"], state.layers.parcel && state.is3D);
   if (map.getLayer("hillshade-3d")) {
-    map.setPaintProperty("hillshade-3d", "hillshade-exaggeration", state.layers.relief ? 0.72 : 0.25);
+    map.setPaintProperty("hillshade-3d", "hillshade-exaggeration", desiredHillshadeExaggeration());
   }
 }
 
@@ -549,8 +550,11 @@ function syncTerrainAndLayers() {
   state.mapStyleLoaded = true;
 
   try {
-    if (!map.getSource("terrain-dem")) {
-      map.addSource("terrain-dem", {
+    // Keep terrain mesh drape disabled because MapLibre 4.7.1 renders the terrain FBO black
+    // when DEM tiles stream slowly or overzoom past z=15 on Windows/ANGLE WebGL.
+    if (map.getTerrain()) map.setTerrain(null);
+    if (!map.getSource("hillshade-dem")) {
+      map.addSource("hillshade-dem", {
         type: "raster-dem",
         tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
         encoding: "terrarium",
@@ -559,25 +563,28 @@ function syncTerrainAndLayers() {
       });
     }
     if (!map.getLayer("hillshade-3d")) {
-      const firstCustom = map.getLayer("base-raster-layer") ? undefined : undefined;
+      const beforeId = map.getLayer("overlay-raster-layer")
+        ? "overlay-raster-layer"
+        : map.getLayer("water-fill")
+          ? "water-fill"
+          : undefined;
       map.addLayer(
         {
           id: "hillshade-3d",
           type: "hillshade",
-          source: "terrain-dem",
+          source: "hillshade-dem",
           paint: {
-            "hillshade-exaggeration": 0.25,
+            "hillshade-exaggeration": desiredHillshadeExaggeration(),
             "hillshade-shadow-color": "#020202",
             "hillshade-highlight-color": "#FBFBF9",
             "hillshade-accent-color": "#284D09",
           },
         },
-        firstCustom
+        beforeId
       );
     }
-    map.setTerrain(state.is3D ? { source: "terrain-dem", exaggeration: 1.65 } : null);
   } catch (err) {
-    console.warn("3D terrain init non-fatal:", err);
+    console.warn("3D hillshade init non-fatal:", err);
   }
 
   const ensureGeoSource = (id, data) => {
@@ -781,11 +788,16 @@ function toggle3DMode(forceState = null) {
   }
   if (!map) return;
   try {
-    if (map.getSource("terrain-dem")) {
-      map.setTerrain(state.is3D ? { source: "terrain-dem", exaggeration: 1.65 } : null);
+    if (map.getTerrain()) map.setTerrain(null);
+    if (map.getLayer("hillshade-3d")) {
+      map.setPaintProperty("hillshade-3d", "hillshade-exaggeration", desiredHillshadeExaggeration());
     }
     if (map.getLayer("parcel-extrusion")) {
-      map.setLayoutProperty("parcel-extrusion", "visibility", state.is3D ? "visible" : "none");
+      map.setLayoutProperty(
+        "parcel-extrusion",
+        "visibility",
+        state.layers.parcel && state.is3D ? "visible" : "none"
+      );
     }
   } catch {}
   map.easeTo({
@@ -848,6 +860,11 @@ function applyBasemap(key) {
   state.basemap = key;
   state.mapStyleLoaded = false;
   map.setStyle(buildMapLibreStyle(key));
+  map.once("idle", () => {
+    if (!state.mapStyleLoaded || !map.getSource("water-source")) {
+      syncTerrainAndLayers();
+    }
+  });
 }
 
 async function loadPortfolio(refresh = false) {
@@ -1195,6 +1212,8 @@ async function selectSite(siteId, flyTo = true) {
     }
 
     renderDetailPanels(detail);
+    try { renderBuffersAndParcel(detail); } catch (e) { console.warn("Buffers:", e); }
+    try { syncRasterOverlay(detail); } catch (e) { console.warn("Raster:", e); }
 
     // Load async layers in background with non-blocking graceful fallback
     Promise.allSettled([
@@ -1204,7 +1223,6 @@ async function selectSite(siteId, flyTo = true) {
     ]).then(() => {
       if (reqId !== siteRequestCounter) return;
       try { renderBuffersAndParcel(detail); } catch (e) { console.warn("Buffers:", e); }
-      try { syncRasterOverlay(detail); } catch (e) { console.warn("Raster:", e); }
       try { fetchLiveWeatherForSite(detail, false); } catch (e) { console.warn("Weather:", e); }
     });
   } catch (err) {
