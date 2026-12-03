@@ -57,6 +57,10 @@ let floodDebounceTimer = null;
 let siteRequestCounter = 0;
 
 const EMPTY_FC = { type: "FeatureCollection", features: [] };
+const siteDetailCache = new Map();
+const layerGeoCache = new Map();
+const liveWeatherCache = new Map();
+const LIVE_WEATHER_TTL_MS = 5 * 60 * 1000;
 
 const BASEMAPS = {
   satellite: {
@@ -64,14 +68,14 @@ const BASEMAPS = {
     tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
     attr: "&copy; Esri World Imagery (3D Terrain + WebGL Sharpen)",
     maxNativeZoom: 18,
-    paint: { "raster-contrast": 0.12, "raster-saturation": 0.18, "raster-fade-duration": 180 },
+    paint: { "raster-contrast": 0.12, "raster-saturation": 0.18, "raster-fade-duration": 0 },
   },
   clarity: {
     type: "raster",
     tiles: ["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
     attr: "&copy; Esri Clarity Sub-Meter Photography",
     maxNativeZoom: 18,
-    paint: { "raster-contrast": 0.14, "raster-saturation": 0.16, "raster-fade-duration": 180 },
+    paint: { "raster-contrast": 0.14, "raster-saturation": 0.16, "raster-fade-duration": 0 },
   },
   google: {
     type: "raster",
@@ -83,7 +87,7 @@ const BASEMAPS = {
     ],
     attr: "&copy; Google Satellite (Deep Optical 3D)",
     maxNativeZoom: 21,
-    paint: { "raster-contrast": 0.10, "raster-saturation": 0.14, "raster-fade-duration": 180 },
+    paint: { "raster-contrast": 0.10, "raster-saturation": 0.14, "raster-fade-duration": 0 },
   },
   hybrid: {
     type: "raster",
@@ -95,14 +99,14 @@ const BASEMAPS = {
     ],
     attr: "&copy; Google Hybrid Imagery &amp; Roads",
     maxNativeZoom: 21,
-    paint: { "raster-contrast": 0.08, "raster-saturation": 0.12, "raster-fade-duration": 180 },
+    paint: { "raster-contrast": 0.08, "raster-saturation": 0.12, "raster-fade-duration": 0 },
   },
   osm: {
     type: "raster",
     tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
     attr: "&copy; OpenStreetMap contributors",
     maxNativeZoom: 19,
-    paint: { "raster-fade-duration": 160 },
+    paint: { "raster-fade-duration": 0 },
   },
   topo: {
     type: "raster",
@@ -113,7 +117,7 @@ const BASEMAPS = {
     ],
     attr: "&copy; OpenTopoMap (CC-BY-SA)",
     maxNativeZoom: 17,
-    paint: { "raster-contrast": 0.06, "raster-fade-duration": 160 },
+    paint: { "raster-contrast": 0.06, "raster-fade-duration": 0 },
   },
   light: {
     type: "styleUrl",
@@ -396,22 +400,30 @@ function flyToWithRailOffset(lat, lon, zoom = 16) {
   const isMobile = !ws || window.innerWidth <= 780;
   const leftOpen = !isMobile && !ws.classList.contains("left-collapsed");
   const rightOpen = !isMobile && ws.classList.contains("right-open") && window.innerWidth > 1180;
-  map.flyTo({
+  const padding = isMobile
+    ? { top: 44, bottom: 110, left: 16, right: 16 }
+    : {
+        top: 56,
+        bottom: 96,
+        left: leftOpen ? (window.innerWidth <= 1180 ? 300 : 330) : 20,
+        right: rightOpen ? 426 : 20,
+      };
+  const noMotion = prefersReducedMotion();
+  const c = map.getCenter();
+  const distDeg = Math.hypot(lon - c.lng, lat - c.lat);
+  const camOpts = {
     center: [lon, lat],
     zoom,
     pitch: state.is3D ? 45 : 0,
     bearing: state.is3D ? 15 : 0,
-    padding: isMobile
-      ? { top: 44, bottom: 110, left: 16, right: 16 }
-      : {
-          top: 56,
-          bottom: 96,
-          left: leftOpen ? (window.innerWidth <= 1180 ? 300 : 330) : 20,
-          right: rightOpen ? 426 : 20,
-        },
-    duration: prefersReducedMotion() ? 0 : 900,
+    padding,
     essential: true,
-  });
+  };
+  if (noMotion || distDeg < 0.08) {
+    map.easeTo({ ...camOpts, duration: noMotion ? 0 : 420 });
+  } else {
+    map.flyTo({ ...camOpts, curve: 1.0, speed: 2.4, maxDuration: 520 });
+  }
 }
 
 function getHoverPopup() {
@@ -464,7 +476,7 @@ function syncOverlayImageLayer() {
         id: "overlay-raster-layer",
         type: "raster",
         source: "overlay-raster-source",
-        paint: { "raster-opacity": 0.78, "raster-fade-duration": 120 },
+        paint: { "raster-opacity": 0.78, "raster-fade-duration": 0 },
       },
       beforeId
     );
@@ -524,16 +536,26 @@ function bindLayerHoverEvents() {
       },
     },
   ];
+  let hoverRaf = 0;
+  let pendingHover = null;
   for (const spec of hoverSpecs) {
     map.on("mousemove", spec.layer, (e) => {
       if (state.drawing) return;
       const feat = e.features && e.features[0];
       if (!feat) return;
       map.getCanvas().style.cursor = "pointer";
-      const pop = getHoverPopup();
-      if (pop) pop.setLngLat(e.lngLat).setHTML(spec.html(feat.properties)).addTo(map);
+      pendingHover = { lngLat: e.lngLat, html: spec.html(feat.properties) };
+      if (!hoverRaf) {
+        hoverRaf = requestAnimationFrame(() => {
+          hoverRaf = 0;
+          if (!pendingHover) return;
+          const pop = getHoverPopup();
+          if (pop) pop.setLngLat(pendingHover.lngLat).setHTML(pendingHover.html).addTo(map);
+        });
+      }
     });
     map.on("mouseleave", spec.layer, () => {
+      pendingHover = null;
       if (!state.drawing) map.getCanvas().style.cursor = "";
       if (hoverPopup) hoverPopup.remove();
     });
@@ -587,15 +609,15 @@ function syncTerrainAndLayers() {
     console.warn("3D hillshade init non-fatal:", err);
   }
 
-  const ensureGeoSource = (id, data) => {
+  const ensureGeoSource = (id, data, extra = {}) => {
     const src = map.getSource(id);
     if (src) src.setData(data || EMPTY_FC);
-    else map.addSource(id, { type: "geojson", data: data || EMPTY_FC });
+    else map.addSource(id, { type: "geojson", data: data || EMPTY_FC, ...extra });
   };
 
-  ensureGeoSource("water-source", state.geoData.water);
-  ensureGeoSource("flood-source", state.geoData.flood);
-  ensureGeoSource("contours-source", state.geoData.contours);
+  ensureGeoSource("water-source", state.geoData.water, { maxzoom: 16, buffer: 48, tolerance: 0.45 });
+  ensureGeoSource("flood-source", state.geoData.flood, { maxzoom: 16, buffer: 48, tolerance: 0.45 });
+  ensureGeoSource("contours-source", state.geoData.contours, { maxzoom: 16, buffer: 48, tolerance: 0.55 });
   ensureGeoSource("buffers-source", state.geoData.buffers);
   ensureGeoSource("parcel-source", state.geoData.parcel);
   ensureGeoSource("connector-source", state.geoData.connector);
@@ -668,11 +690,12 @@ function syncTerrainAndLayers() {
       minzoom: 13.5,
       layout: {
         "symbol-placement": "line",
-        "symbol-spacing": 280,
+        "symbol-spacing": 380,
         "text-field": ["coalesce", ["get", "label"], ""],
         "text-font": ["Open Sans Bold"],
         "text-size": 10.5,
         "text-letter-spacing": 0.04,
+        "text-optional": true,
       },
       paint: {
         "text-color": "#FBFBF9",
@@ -822,10 +845,29 @@ function initMap() {
     maxPitch: 68,
     maxZoom: 21.5,
     minZoom: 8,
+    maxTileCacheSize: 512,
+    fadeDuration: 0,
+    refreshExpiredTiles: false,
     pitchWithRotate: true,
     antialias: true,
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+
+  let moveIdleTimer = null;
+  map.on("movestart", () => {
+    if (moveIdleTimer) {
+      clearTimeout(moveIdleTimer);
+      moveIdleTimer = null;
+    }
+    document.getElementById("workspace")?.classList.add("is-map-moving");
+  });
+  map.on("moveend", () => {
+    if (moveIdleTimer) clearTimeout(moveIdleTimer);
+    moveIdleTimer = setTimeout(() => {
+      document.getElementById("workspace")?.classList.remove("is-map-moving");
+      moveIdleTimer = null;
+    }, 90);
+  });
 
   map.on("style.load", () => {
     syncTerrainAndLayers();
@@ -969,6 +1011,18 @@ let hasAnimatedSiteCards = false;
 function renderSiteCards() {
   const container = document.getElementById("site-list");
   const filtered = getFilteredSites();
+  const idsKey = filtered.map((s) => s.id).join(",");
+
+  if (filtered.length && container.dataset.renderedIds === idsKey) {
+    container.querySelectorAll(".site-card").forEach((card) => {
+      const isActive = card.dataset.id === state.activeSiteId;
+      card.classList.toggle("active", isActive);
+      card.setAttribute("aria-pressed", String(isActive));
+    });
+    return;
+  }
+
+  container.dataset.renderedIds = idsKey;
   container.innerHTML = "";
 
   if (!filtered.length) {
@@ -1001,6 +1055,7 @@ function renderSiteCards() {
 
     const card = document.createElement("button");
     card.type = "button";
+    card.dataset.id = s.id;
     card.className = `site-card ${isActive ? "active" : ""} ${animateEntrance ? "is-entering" : ""}`.trim();
     if (animateEntrance) card.style.setProperty("--i", idx);
     card.setAttribute("aria-pressed", String(isActive));
@@ -1030,10 +1085,21 @@ function renderSiteCards() {
 function renderQuickSitePills() {
   const wrap = document.getElementById("hud-site-quick-pills");
   if (!wrap || !Array.isArray(state.sites) || !state.sites.length) return;
+  const idsKey = state.sites.map((s) => s.id).join(",");
+  if (wrap.dataset.renderedIds === idsKey) {
+    wrap.querySelectorAll(".hud-quick-pill").forEach((btn) => {
+      const isActive = btn.dataset.siteId === state.activeSiteId;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", String(isActive));
+    });
+    return;
+  }
+  wrap.dataset.renderedIds = idsKey;
   wrap.innerHTML = "";
   state.sites.forEach((s, idx) => {
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.dataset.siteId = s.id;
     btn.className = `hud-quick-pill ${s.id === state.activeSiteId ? "active" : ""}`;
     btn.textContent = `S${idx + 1}`;
     btn.title = s.short_name || s.name || s.id;
@@ -1046,10 +1112,31 @@ function renderQuickSitePills() {
 
 function renderPortfolioMarkers() {
   if (!map || typeof maplibregl === "undefined") return;
-  portfolioMarkers.forEach((m) => m.remove());
+  const validSites = state.sites.filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lon));
+  if (
+    portfolioMarkers.length === validSites.length &&
+    portfolioMarkers.every((entry, i) => entry.siteId === validSites[i].id)
+  ) {
+    for (const entry of portfolioMarkers) {
+      const isActive = entry.siteId === state.activeSiteId;
+      entry.badgeEl?.classList.toggle("active", isActive);
+      if (isActive && !entry.pulseEl) {
+        const pulse = document.createElement("span");
+        pulse.className = "site-marker-pulse";
+        pulse.setAttribute("aria-hidden", "true");
+        entry.el.prepend(pulse);
+        entry.pulseEl = pulse;
+      } else if (!isActive && entry.pulseEl) {
+        entry.pulseEl.remove();
+        entry.pulseEl = null;
+      }
+    }
+    return;
+  }
+
+  portfolioMarkers.forEach((m) => (m.marker ? m.marker.remove() : m.remove?.()));
   portfolioMarkers = [];
-  for (const s of state.sites) {
-    if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue;
+  for (const s of validSites) {
     const isActive = s.id === state.activeSiteId;
     const dotColor = colorForAlertDot(s.telemetry?.risk?.alert_level);
     const pulseHtml = isActive ? `<span class="site-marker-pulse" aria-hidden="true"></span>` : "";
@@ -1079,7 +1166,13 @@ function renderPortfolioMarkers() {
     const marker = new maplibregl.Marker({ element: el, anchor: "center" })
       .setLngLat([s.lon, s.lat])
       .addTo(map);
-    portfolioMarkers.push(marker);
+    portfolioMarkers.push({
+      marker,
+      siteId: s.id,
+      el,
+      badgeEl: el.querySelector(".site-marker-badge"),
+      pulseEl: el.querySelector(".site-marker-pulse"),
+    });
   }
 }
 
@@ -1096,15 +1189,18 @@ async function selectSite(siteId, flyTo = true) {
   const siteObj = state.sites.find((s) => s.id === siteId) || {};
 
   try {
-    let detail = null;
-    try {
-      detail = await apiJson(`/api/sites/${siteId}`);
-    } catch (e) {
-      console.warn("Detail fetch fallback to cache:", e);
+    let detail = siteDetailCache.get(siteId) || null;
+    if (!detail) {
       try {
-        const fallbackAll = await apiJson("/data/site_details_cache.json");
-        detail = fallbackAll ? fallbackAll[siteId] : null;
-      } catch {}
+        detail = await apiJson(`/api/sites/${siteId}`);
+      } catch (e) {
+        console.warn("Detail fetch fallback to cache:", e);
+        try {
+          const fallbackAll = await apiJson("/data/site_details_cache.json");
+          detail = fallbackAll ? fallbackAll[siteId] : null;
+        } catch {}
+      }
+      if (detail) siteDetailCache.set(siteId, detail);
     }
 
     if (reqId !== siteRequestCounter) return;
@@ -1593,7 +1689,7 @@ function renderCrossSectionChart(cs, targetPt) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: prefersReducedMotion() ? false : { duration: 360 },
+      animation: false,
       plugins: {
         legend: { labels: { color: "#FBFBF9", font: { size: 11 } } },
       },
@@ -1894,7 +1990,7 @@ function renderWeatherCharts(tel) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        animation: noMotion ? false : { duration: 250 },
+        animation: false,
         plugins: {
           legend: { labels: { color: "#FBFBF9", font: { size: 11 } } },
           tooltip: {
@@ -1959,7 +2055,7 @@ function renderWeatherCharts(tel) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        animation: noMotion ? false : { duration: 250 },
+        animation: false,
         plugins: {
           legend: { labels: { color: "#FBFBF9", font: { size: 11 } } },
           tooltip: {
@@ -1986,6 +2082,16 @@ function renderWeatherCharts(tel) {
 
 async function fetchLiveWeatherForSite(site, showFeedback = false) {
   if (!site || !Number.isFinite(site.lat) || !Number.isFinite(site.lon)) return;
+  const cachedWeather = liveWeatherCache.get(site.id);
+  if (!showFeedback && cachedWeather && (Date.now() - cachedWeather.ts) < LIVE_WEATHER_TTL_MS) {
+    site.telemetry = cachedWeather.telemetry;
+    if (state.activeDetail && state.activeDetail.id === site.id) {
+      state.activeDetail.telemetry = cachedWeather.telemetry;
+      renderTelemetryTab(cachedWeather.telemetry);
+      renderWeatherCharts(cachedWeather.telemetry);
+    }
+    return;
+  }
   const lat = site.lat;
   const lon = site.lon;
 
@@ -2068,6 +2174,7 @@ async function fetchLiveWeatherForSite(site, showFeedback = false) {
       discharge_series: dischargeSeries,
     };
 
+    liveWeatherCache.set(site.id, { ts: Date.now(), telemetry: tel });
     site.telemetry = tel;
     if (state.activeDetail && state.activeDetail.id === site.id) {
       state.activeDetail.telemetry = tel;
@@ -2077,8 +2184,8 @@ async function fetchLiveWeatherForSite(site, showFeedback = false) {
 
     const cardBadge = document.querySelector(`.site-card[data-id="${site.id}"] .badge`);
     if (cardBadge) {
-      cardBadge.textContent = alertLevel;
-      cardBadge.className = `badge ${badgeClassForTier(alertLevel.toLowerCase())}`;
+      cardBadge.textContent = `${alertLevel} · ${totalScore}`;
+      cardBadge.className = `badge ${badgeClassForAlert(alertLevel)}`;
     }
 
     if (showFeedback) {
@@ -2364,11 +2471,15 @@ async function loadHydrologyLayer(siteId) {
   syncAllLayerVisibilities();
   if (!state.layers.water || !siteId) return;
   try {
-    let gj = null;
-    try {
-      gj = await apiJson(`/data/layers/${siteId}_hydrology.json`);
-    } catch {
-      gj = await apiJson(`/api/sites/${siteId}/hydrology`);
+    const cacheKey = `hydro:${siteId}`;
+    let gj = layerGeoCache.get(cacheKey) || null;
+    if (!gj) {
+      try {
+        gj = await apiJson(`/data/layers/${siteId}_hydrology.json`);
+      } catch {
+        gj = await apiJson(`/api/sites/${siteId}/hydrology`);
+      }
+      if (gj && Array.isArray(gj.features)) layerGeoCache.set(cacheKey, gj);
     }
     if (!gj || !Array.isArray(gj.features)) return;
     state.geoData.water = gj;
@@ -2385,15 +2496,20 @@ async function loadContoursLayer(siteId) {
   syncAllLayerVisibilities();
   if (!state.layers.contours || !siteId) return;
   try {
-    let gj = null;
-    if (Math.abs((state.contourInterval || 1.0) - 1.0) < 0.05) {
-      try {
-        gj = await apiJson(`/data/layers/${siteId}_contours.json`);
-      } catch {
-        gj = await apiJson(`/api/sites/${siteId}/contours?interval=${state.contourInterval}&radius=1300`);
+    const iv = Number(state.contourInterval || 1.0);
+    const cacheKey = `contours:${siteId}:${iv}`;
+    let gj = layerGeoCache.get(cacheKey) || null;
+    if (!gj) {
+      if (Math.abs(iv - 1.0) < 0.05) {
+        try {
+          gj = await apiJson(`/data/layers/${siteId}_contours.json`);
+        } catch {
+          gj = await apiJson(`/api/sites/${siteId}/contours?interval=${iv}&radius=1300`);
+        }
+      } else {
+        gj = await apiJson(`/api/sites/${siteId}/contours?interval=${iv}&radius=1300`);
       }
-    } else {
-      gj = await apiJson(`/api/sites/${siteId}/contours?interval=${state.contourInterval}&radius=1300`);
+      if (gj && Array.isArray(gj.features)) layerGeoCache.set(cacheKey, gj);
     }
     if (!gj || !Array.isArray(gj.features)) return;
     state.geoData.contours = gj;
@@ -2410,20 +2526,24 @@ async function loadFloodLayer(siteId) {
   syncAllLayerVisibilities();
   if (!siteId) return;
 
-  let data = null;
   const surgeStr = `${state.surgeM.toFixed(1)}`.replace(".", "_");
-  try {
-    data = await apiJson(`/data/layers/${siteId}_flood_${surgeStr}m.json`);
-  } catch {
+  const cacheKey = `flood:${siteId}:${surgeStr}`;
+  let data = layerGeoCache.get(cacheKey) || null;
+  if (!data) {
     try {
-      data = await apiJson(`/data/layers/${siteId}_flood.json`);
+      data = await apiJson(`/data/layers/${siteId}_flood_${surgeStr}m.json`);
     } catch {
       try {
-        data = await apiJson(`/api/sites/${siteId}/flood?surge=${state.surgeM}&radius=1300`);
-      } catch (err) {
-        console.warn("Flood layer dynamic fetch failed:", err);
+        data = await apiJson(`/data/layers/${siteId}_flood.json`);
+      } catch {
+        try {
+          data = await apiJson(`/api/sites/${siteId}/flood?surge=${state.surgeM}&radius=1300`);
+        } catch (err) {
+          console.warn("Flood layer dynamic fetch failed:", err);
+        }
       }
     }
+    if (data && Array.isArray(data.features)) layerGeoCache.set(cacheKey, data);
   }
 
   // Fallback to activeDetail scenario matrix if dynamic fetch is unavailable or missing metadata
@@ -2757,6 +2877,7 @@ async function saveDrawnParcel() {
       }),
     });
     stopDrawingParcel();
+    siteDetailCache.delete(state.activeSiteId);
     await loadPortfolio(false);
     await selectSite(state.activeSiteId, false);
     switchInspectorTab("parcel");
@@ -3371,6 +3492,7 @@ function bindUIEvents() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ geometry: geom, label: file.name, surge_m: state.surgeM }),
       });
+      siteDetailCache.delete(state.activeSiteId);
       await loadPortfolio(false);
       await selectSite(state.activeSiteId, false);
       showToast(`Imported plot boundary (${file.name}).`);
@@ -3455,6 +3577,7 @@ function bindUIEvents() {
           min_safe_freeboard_m: res.freeboard,
         }),
       });
+      siteDetailCache.delete(state.activeSiteId);
       await loadPortfolio(false);
       await selectSite(state.activeSiteId, false);
       showToast("Alert rules saved & risk score updated.");
@@ -3544,6 +3667,7 @@ function bindUIEvents() {
       });
       document.getElementById("insp-notes").value = "";
       document.getElementById("insp-level").value = "";
+      if (state.activeDetail) state.activeDetail.inspections = resp.inspections;
       renderInspectionsList(resp.inspections);
       showToast("Field visit log entry recorded.");
     } catch (err) {
@@ -3584,5 +3708,15 @@ window.addEventListener("DOMContentLoaded", async () => {
   await loadPortfolio(false);
   if (state.sites.length) {
     await selectSite("site_1", true);
+    setTimeout(async () => {
+      try {
+        const all = await apiJson("/data/site_details_cache.json");
+        if (all && typeof all === "object") {
+          for (const [k, v] of Object.entries(all)) {
+            if (!siteDetailCache.has(k) && v) siteDetailCache.set(k, v);
+          }
+        }
+      } catch {}
+    }, 1500);
   }
 });
