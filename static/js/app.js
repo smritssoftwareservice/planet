@@ -19,6 +19,8 @@ const state = {
   surgeM: 1.5,
   contourInterval: 1.0,
   basemap: "satellite",
+  is3D: true,
+  mapStyleLoaded: false,
   floodScenarios: DEFAULT_FLOOD_SCENARIOS,
   bufferNorms: [],
   layers: {
@@ -30,22 +32,23 @@ const state = {
     relief: false,
     hand: false,
   },
+  geoData: {
+    water: { type: "FeatureCollection", features: [] },
+    contours: { type: "FeatureCollection", features: [] },
+    flood: { type: "FeatureCollection", features: [] },
+    buffers: { type: "FeatureCollection", features: [] },
+    parcel: { type: "FeatureCollection", features: [] },
+    connector: { type: "FeatureCollection", features: [] },
+    draw: { type: "FeatureCollection", features: [] },
+    overlay: null,
+  },
   drawing: false,
   drawPoints: [],
-  drawTempGroup: null,
 };
 
 let map;
-let basemapLayer;
-let hybridLabelsLayer;
-let portfolioGroup;
-let contourGroup;
-let floodGroup;
-let waterGroup;
-let bufferGroup;
-let parcelGroup;
-let overlayRasterLayer;
-let crossSectionConnector;
+let portfolioMarkers = [];
+let hoverPopup = null;
 
 let crossSectionChart = null;
 let rainfallChart = null;
@@ -53,66 +56,102 @@ let dischargeChart = null;
 let floodDebounceTimer = null;
 let siteRequestCounter = 0;
 
+const EMPTY_FC = { type: "FeatureCollection", features: [] };
+
 const BASEMAPS = {
   satellite: {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    attr: "Tiles &copy; Esri World Imagery (8K Ultra HD)",
-    maxZoom: 22,
+    type: "raster",
+    tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+    attr: "&copy; Esri World Imagery (3D Terrain + WebGL Sharpen)",
     maxNativeZoom: 18,
-    detectRetina: true,
+    paint: { "raster-contrast": 0.12, "raster-saturation": 0.18, "raster-fade-duration": 180 },
   },
   clarity: {
-    url: "https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    attr: "Tiles &copy; Esri Clarity Sub-Meter Photography (8K)",
-    maxZoom: 22,
+    type: "raster",
+    tiles: ["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+    attr: "&copy; Esri Clarity Sub-Meter Photography",
     maxNativeZoom: 18,
-    detectRetina: true,
+    paint: { "raster-contrast": 0.14, "raster-saturation": 0.16, "raster-fade-duration": 180 },
   },
   google: {
-    url: "https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
-    subdomains: ["0", "1", "2", "3"],
-    attr: "&copy; Google Satellite (8K Ultra HD Deep Zoom)",
-    maxZoom: 22,
-    maxNativeZoom: 22,
-    detectRetina: true,
+    type: "raster",
+    tiles: [
+      "https://mt0.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+      "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+      "https://mt2.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+      "https://mt3.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+    ],
+    attr: "&copy; Google Satellite (Deep Optical 3D)",
+    maxNativeZoom: 21,
+    paint: { "raster-contrast": 0.10, "raster-saturation": 0.14, "raster-fade-duration": 180 },
   },
   hybrid: {
-    url: "https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
-    subdomains: ["0", "1", "2", "3"],
-    attr: "&copy; Google Hybrid Imagery & Places (8K)",
-    maxZoom: 22,
-    maxNativeZoom: 22,
-    detectRetina: true,
+    type: "raster",
+    tiles: [
+      "https://mt0.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+      "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+      "https://mt2.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+      "https://mt3.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+    ],
+    attr: "&copy; Google Hybrid Imagery &amp; Roads",
+    maxNativeZoom: 21,
+    paint: { "raster-contrast": 0.08, "raster-saturation": 0.12, "raster-fade-duration": 180 },
   },
   osm: {
-    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    type: "raster",
+    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
     attr: "&copy; OpenStreetMap contributors",
-    maxZoom: 22,
     maxNativeZoom: 19,
-    detectRetina: true,
+    paint: { "raster-fade-duration": 160 },
   },
   topo: {
-    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
-    attr: "Map &copy; OpenTopoMap (CC-BY-SA)",
-    maxZoom: 22,
+    type: "raster",
+    tiles: [
+      "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
+      "https://b.tile.opentopomap.org/{z}/{x}/{y}.png",
+      "https://c.tile.opentopomap.org/{z}/{x}/{y}.png",
+    ],
+    attr: "&copy; OpenTopoMap (CC-BY-SA)",
     maxNativeZoom: 17,
-    detectRetina: true,
+    paint: { "raster-contrast": 0.06, "raster-fade-duration": 160 },
   },
   light: {
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    attr: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 22,
-    maxNativeZoom: 19,
-    detectRetina: true,
+    type: "styleUrl",
+    styleUrl: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
   },
   dark: {
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    attr: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 22,
-    maxNativeZoom: 19,
-    detectRetina: true,
+    type: "styleUrl",
+    styleUrl: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   },
 };
+
+function buildMapLibreStyle(key) {
+  const cfg = BASEMAPS[key] || BASEMAPS.satellite;
+  if (cfg.type === "styleUrl") return cfg.styleUrl;
+  return {
+    version: 8,
+    glyphs: "https://tiles.basemaps.cartocdn.com/fonts/{fontstack}/{range}.pbf",
+    sources: {
+      "base-raster": {
+        type: "raster",
+        tiles: cfg.tiles,
+        tileSize: 256,
+        maxzoom: cfg.maxNativeZoom || 18,
+        attribution: cfg.attr || "",
+      },
+    },
+    layers: [
+      {
+        id: "base-raster-layer",
+        type: "raster",
+        source: "base-raster",
+        minzoom: 0,
+        maxzoom: 22,
+        paint: cfg.paint || {},
+      },
+    ],
+  };
+}
 
 function escapeHtml(val) {
   return String(val ?? "")
@@ -352,56 +391,392 @@ function updateTabIndicator(btn) {
 }
 
 function flyToWithRailOffset(lat, lon, zoom = 16) {
+  if (!map || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
   const ws = document.getElementById("workspace");
-  if (!ws || window.innerWidth <= 780) {
-    map.flyTo([lat, lon], zoom, { duration: 0.7 });
-    return;
-  }
-  const leftOpen = !ws.classList.contains("left-collapsed");
-  const rightOpen = ws.classList.contains("right-open") && window.innerWidth > 1180;
-  const leftOffset = leftOpen ? (window.innerWidth <= 1180 ? 290 : 322) : 0;
-  const rightOffset = rightOpen ? 416 : 0;
-  const shiftX = (leftOffset - rightOffset) / 2;
+  const isMobile = !ws || window.innerWidth <= 780;
+  const leftOpen = !isMobile && !ws.classList.contains("left-collapsed");
+  const rightOpen = !isMobile && ws.classList.contains("right-open") && window.innerWidth > 1180;
+  map.flyTo({
+    center: [lon, lat],
+    zoom,
+    pitch: state.is3D ? 45 : 0,
+    bearing: state.is3D ? 15 : 0,
+    padding: isMobile
+      ? { top: 44, bottom: 110, left: 16, right: 16 }
+      : {
+          top: 56,
+          bottom: 96,
+          left: leftOpen ? (window.innerWidth <= 1180 ? 300 : 330) : 20,
+          right: rightOpen ? 426 : 20,
+        },
+    duration: prefersReducedMotion() ? 0 : 900,
+    essential: true,
+  });
+}
 
-  if (Math.abs(shiftX) < 10) {
-    map.flyTo([lat, lon], zoom, { duration: 0.7 });
-    return;
+function getHoverPopup() {
+  if (!hoverPopup && typeof maplibregl !== "undefined") {
+    hoverPopup = new maplibregl.Popup({
+      closeButton: false,
+      closeOnClick: false,
+      className: "tf-hover-popup",
+      offset: 10,
+    });
   }
-  const pt = map.project([lat, lon], zoom);
-  pt.x -= shiftX;
-  const shifted = map.unproject(pt, zoom);
-  map.flyTo(shifted, zoom, { duration: 0.7 });
+  return hoverPopup;
+}
+
+function syncOverlayImageLayer() {
+  if (!map || !state.mapStyleLoaded) return;
+  const ov = state.geoData.overlay;
+  if (map.getLayer("overlay-raster-layer")) map.removeLayer("overlay-raster-layer");
+  if (map.getSource("overlay-raster-source")) map.removeSource("overlay-raster-source");
+  if (!ov || !ov.url || !ov.coordinates) return;
+  const beforeId = map.getLayer("water-fill") ? "water-fill" : undefined;
+  map.addSource("overlay-raster-source", {
+    type: "image",
+    url: ov.url,
+    coordinates: ov.coordinates,
+  });
+  map.addLayer(
+    {
+      id: "overlay-raster-layer",
+      type: "raster",
+      source: "overlay-raster-source",
+      paint: { "raster-opacity": 0.72, "raster-fade-duration": 150 },
+    },
+    beforeId
+  );
+}
+
+function bindLayerHoverEvents() {
+  if (!map || map._tfHoverBound) return;
+  map._tfHoverBound = true;
+  const hoverSpecs = [
+    {
+      layer: "flood-fill",
+      html: (p) => `Flood Depth: <strong>${escapeHtml(p?.label || "Flooded")}</strong>`,
+    },
+    {
+      layer: "water-fill",
+      html: (p) => `<strong>${escapeHtml(p?.name || "Waterbody")}</strong><br/>Type: ${escapeHtml(p?.kind || "Lake")}`,
+    },
+    {
+      layer: "water-line",
+      html: (p) => `<strong>${escapeHtml(p?.name || "Storm Drain")}</strong><br/>Type: ${escapeHtml(p?.kind || "Drain")}`,
+    },
+    {
+      layer: "contours-major",
+      html: (p) => `Contour: <strong>${escapeHtml(p?.elevation_m ?? "—")} m ASL</strong>`,
+    },
+    {
+      layer: "parcel-outline",
+      html: () => {
+        const d = state.activeDetail;
+        return `${escapeHtml(d?.parcel?.label || "Plot Boundary")} (${d?.parcel_stats?.area_m2 ?? "—"} m²)`;
+      },
+    },
+  ];
+  for (const spec of hoverSpecs) {
+    map.on("mousemove", spec.layer, (e) => {
+      if (state.drawing) return;
+      const feat = e.features && e.features[0];
+      if (!feat) return;
+      map.getCanvas().style.cursor = "pointer";
+      const pop = getHoverPopup();
+      if (pop) pop.setLngLat(e.lngLat).setHTML(spec.html(feat.properties)).addTo(map);
+    });
+    map.on("mouseleave", spec.layer, () => {
+      if (!state.drawing) map.getCanvas().style.cursor = "";
+      if (hoverPopup) hoverPopup.remove();
+    });
+  }
+}
+
+function syncTerrainAndLayers() {
+  if (!map || !map.isStyleLoaded()) return;
+  state.mapStyleLoaded = true;
+
+  try {
+    if (!map.getSource("terrain-dem")) {
+      map.addSource("terrain-dem", {
+        type: "raster-dem",
+        tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+        encoding: "terrarium",
+        tileSize: 256,
+        maxzoom: 15,
+      });
+    }
+    if (!map.getLayer("hillshade-3d")) {
+      const firstCustom = map.getLayer("base-raster-layer") ? undefined : undefined;
+      map.addLayer(
+        {
+          id: "hillshade-3d",
+          type: "hillshade",
+          source: "terrain-dem",
+          paint: {
+            "hillshade-exaggeration": 0.25,
+            "hillshade-shadow-color": "#020202",
+            "hillshade-highlight-color": "#FBFBF9",
+            "hillshade-accent-color": "#284D09",
+          },
+        },
+        firstCustom
+      );
+    }
+    map.setTerrain(state.is3D ? { source: "terrain-dem", exaggeration: 1.65 } : null);
+  } catch (err) {
+    console.warn("3D terrain init non-fatal:", err);
+  }
+
+  const ensureGeoSource = (id, data) => {
+    const src = map.getSource(id);
+    if (src) src.setData(data || EMPTY_FC);
+    else map.addSource(id, { type: "geojson", data: data || EMPTY_FC });
+  };
+
+  ensureGeoSource("water-source", state.geoData.water);
+  ensureGeoSource("flood-source", state.geoData.flood);
+  ensureGeoSource("contours-source", state.geoData.contours);
+  ensureGeoSource("buffers-source", state.geoData.buffers);
+  ensureGeoSource("parcel-source", state.geoData.parcel);
+  ensureGeoSource("connector-source", state.geoData.connector);
+  ensureGeoSource("draw-source", state.geoData.draw);
+
+  if (!map.getLayer("water-fill")) {
+    map.addLayer({
+      id: "water-fill",
+      type: "fill",
+      source: "water-source",
+      filter: ["==", ["get", "category"], "waterbody"],
+      paint: { "fill-color": "#0ea5e9", "fill-opacity": 0.36 },
+    });
+  }
+  if (!map.getLayer("water-outline")) {
+    map.addLayer({
+      id: "water-outline",
+      type: "line",
+      source: "water-source",
+      filter: ["==", ["get", "category"], "waterbody"],
+      paint: { "line-color": "#38bdf8", "line-width": 1.6, "line-opacity": 0.9 },
+    });
+  }
+  if (!map.getLayer("water-line")) {
+    map.addLayer({
+      id: "water-line",
+      type: "line",
+      source: "water-source",
+      filter: ["!=", ["get", "category"], "waterbody"],
+      paint: { "line-color": "#38bdf8", "line-width": 2.2, "line-opacity": 0.88 },
+    });
+  }
+
+  if (!map.getLayer("flood-fill")) {
+    map.addLayer({
+      id: "flood-fill",
+      type: "fill",
+      source: "flood-source",
+      paint: {
+        "fill-color": ["coalesce", ["get", "color"], "#38bdf8"],
+        "fill-opacity": ["coalesce", ["get", "opacity"], 0.45],
+      },
+    });
+  }
+
+  if (!map.getLayer("contours-minor")) {
+    map.addLayer({
+      id: "contours-minor",
+      type: "line",
+      source: "contours-source",
+      filter: ["!=", ["get", "is_major"], true],
+      paint: { "line-color": "#C2B89D", "line-width": 0.9, "line-opacity": 0.48 },
+    });
+  }
+  if (!map.getLayer("contours-major")) {
+    map.addLayer({
+      id: "contours-major",
+      type: "line",
+      source: "contours-source",
+      filter: ["==", ["get", "is_major"], true],
+      paint: { "line-color": "#FBFBF9", "line-width": 1.8, "line-opacity": 0.88 },
+    });
+  }
+  if (!map.getLayer("contours-labels")) {
+    map.addLayer({
+      id: "contours-labels",
+      type: "symbol",
+      source: "contours-source",
+      filter: ["==", ["get", "is_major"], true],
+      minzoom: 13.5,
+      layout: {
+        "symbol-placement": "line",
+        "symbol-spacing": 280,
+        "text-field": ["coalesce", ["get", "label"], ""],
+        "text-font": ["Open Sans Bold"],
+        "text-size": 10.5,
+        "text-letter-spacing": 0.04,
+      },
+      paint: {
+        "text-color": "#FBFBF9",
+        "text-halo-color": "#020202",
+        "text-halo-width": 2.2,
+      },
+    });
+  }
+
+  if (!map.getLayer("buffers-line")) {
+    map.addLayer({
+      id: "buffers-line",
+      type: "line",
+      source: "buffers-source",
+      paint: {
+        "line-color": ["coalesce", ["get", "color"], "#C2B89D"],
+        "line-width": ["coalesce", ["get", "weight"], 1.4],
+        "line-opacity": ["coalesce", ["get", "opacity"], 0.8],
+        "line-dasharray": [4, 4],
+      },
+    });
+  }
+
+  if (!map.getLayer("parcel-fill")) {
+    map.addLayer({
+      id: "parcel-fill",
+      type: "fill",
+      source: "parcel-source",
+      paint: { "fill-color": "#284D09", "fill-opacity": 0.25 },
+    });
+  }
+  if (!map.getLayer("parcel-extrusion")) {
+    map.addLayer({
+      id: "parcel-extrusion",
+      type: "fill-extrusion",
+      source: "parcel-source",
+      layout: { visibility: state.is3D ? "visible" : "none" },
+      paint: {
+        "fill-extrusion-color": "#284D09",
+        "fill-extrusion-height": 2.4,
+        "fill-extrusion-base": 0,
+        "fill-extrusion-opacity": 0.42,
+      },
+    });
+  }
+  if (!map.getLayer("parcel-outline")) {
+    map.addLayer({
+      id: "parcel-outline",
+      type: "line",
+      source: "parcel-source",
+      paint: { "line-color": "#B5C468", "line-width": 2.8, "line-opacity": 0.96 },
+    });
+  }
+
+  if (!map.getLayer("connector-line")) {
+    map.addLayer({
+      id: "connector-line",
+      type: "line",
+      source: "connector-source",
+      paint: {
+        "line-color": "#FBFBF9",
+        "line-width": 2.4,
+        "line-dasharray": [5, 4],
+        "line-opacity": 0.92,
+      },
+    });
+  }
+
+  if (!map.getLayer("draw-poly-fill")) {
+    map.addLayer({
+      id: "draw-poly-fill",
+      type: "fill",
+      source: "draw-source",
+      filter: ["==", ["geometry-type"], "Polygon"],
+      paint: { "fill-color": "#284D09", "fill-opacity": 0.30 },
+    });
+  }
+  if (!map.getLayer("draw-poly-line")) {
+    map.addLayer({
+      id: "draw-poly-line",
+      type: "line",
+      source: "draw-source",
+      filter: ["!=", ["geometry-type"], "Point"],
+      paint: { "line-color": "#B5C468", "line-width": 2.4, "line-dasharray": [4, 4] },
+    });
+  }
+  if (!map.getLayer("draw-pts-circle")) {
+    map.addLayer({
+      id: "draw-pts-circle",
+      type: "circle",
+      source: "draw-source",
+      filter: ["==", ["geometry-type"], "Point"],
+      paint: {
+        "circle-radius": 5,
+        "circle-color": "#FBFBF9",
+        "circle-stroke-color": "#B5C468",
+        "circle-stroke-width": 2.2,
+      },
+    });
+  }
+
+  syncOverlayImageLayer();
+  bindLayerHoverEvents();
+}
+
+function toggle3DMode(forceState = null) {
+  state.is3D = forceState !== null ? Boolean(forceState) : !state.is3D;
+  const btn = document.getElementById("btn-toggle-3d");
+  if (btn) {
+    btn.classList.toggle("active", state.is3D);
+    btn.setAttribute("aria-pressed", String(state.is3D));
+  }
+  if (!map) return;
+  try {
+    if (map.getSource("terrain-dem")) {
+      map.setTerrain(state.is3D ? { source: "terrain-dem", exaggeration: 1.65 } : null);
+    }
+    if (map.getLayer("parcel-extrusion")) {
+      map.setLayoutProperty("parcel-extrusion", "visibility", state.is3D ? "visible" : "none");
+    }
+  } catch {}
+  map.easeTo({
+    pitch: state.is3D ? 45 : 0,
+    bearing: state.is3D ? 15 : 0,
+    duration: prefersReducedMotion() ? 0 : 700,
+  });
 }
 
 function initMap() {
-  if (typeof L === "undefined") {
-    showToast("Map library failed to load. Check internet connection and reload.", true);
+  if (typeof maplibregl === "undefined") {
+    showToast("MapLibre 3D WebGL engine failed to load. Check internet connection.", true);
     return;
   }
-  map = L.map("map", {
-    center: [13.14, 77.64],
+  map = new maplibregl.Map({
+    container: "map",
+    style: buildMapLibreStyle("satellite"),
+    center: [77.64, 13.14],
     zoom: 12,
-    maxZoom: 22,
-    minZoom: 9,
-    zoomControl: false,
-    preferCanvas: false, // SVG vector rendering: infinite sub-pixel crispness on 4K/8K displays
-    wheelPxPerZoomLevel: 120,
+    pitch: state.is3D ? 45 : 0,
+    bearing: state.is3D ? 15 : 0,
+    maxPitch: 68,
+    maxZoom: 21.5,
+    minZoom: 8,
+    pitchWithRotate: true,
+    antialias: true,
   });
-  L.control.zoom({ position: "topright" }).addTo(map);
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
 
-  portfolioGroup = L.layerGroup().addTo(map);
-  waterGroup = L.layerGroup().addTo(map);
-  floodGroup = L.layerGroup().addTo(map);
-  contourGroup = L.layerGroup().addTo(map);
-  bufferGroup = L.layerGroup().addTo(map);
-  parcelGroup = L.layerGroup().addTo(map);
-  state.drawTempGroup = L.layerGroup().addTo(map);
+  map.on("style.load", () => {
+    syncTerrainAndLayers();
+  });
 
-  applyBasemap("satellite");
+  map.on("error", (ev) => {
+    const msg = String(ev?.error?.message || "");
+    if (msg.includes("style") || msg.includes("403")) {
+      if (state.basemap !== "osm") applyBasemap("osm");
+    }
+  });
 
   map.on("click", (e) => {
     if (!state.drawing) return;
-    state.drawPoints.push([e.latlng.lat, e.latlng.lng]);
+    state.drawPoints.push([e.lngLat.lat, e.lngLat.lng]);
     renderDrawingPreview();
   });
 }
@@ -409,46 +784,8 @@ function initMap() {
 function applyBasemap(key) {
   if (!map) return;
   state.basemap = key;
-  const cfg = BASEMAPS[key] || BASEMAPS.satellite;
-  if (basemapLayer) map.removeLayer(basemapLayer);
-  if (hybridLabelsLayer) {
-    map.removeLayer(hybridLabelsLayer);
-    hybridLabelsLayer = null;
-  }
-  basemapLayer = L.tileLayer(cfg.url, {
-    attribution: cfg.attr,
-    subdomains: cfg.subdomains || "abc",
-    maxZoom: cfg.maxZoom || 22,
-    maxNativeZoom: cfg.maxNativeZoom || 18,
-    detectRetina: true,
-    crossOrigin: true,
-    keepBuffer: 8,
-    updateWhenZooming: false,
-  }).addTo(map);
-
-  // Auto-fallback on tile loading error to guarantee no broken or empty tiles
-  basemapLayer.on("tileerror", function (error) {
-    const tile = error.tile;
-    const coords = error.coords;
-    if (tile && coords && coords.z !== undefined) {
-      const fbUrl = `https://mt1.google.com/vt/lyrs=s&x=${coords.x}&y=${coords.y}&z=${coords.z}`;
-      if (tile.src !== fbUrl) {
-        tile.src = fbUrl;
-      }
-    }
-  });
-
-  basemapLayer.bringToBack();
-
-  if (cfg.labels) {
-    hybridLabelsLayer = L.tileLayer(cfg.labels, {
-      maxZoom: cfg.maxZoom || 22,
-      maxNativeZoom: 19,
-      detectRetina: true,
-      crossOrigin: true,
-      opacity: 0.92,
-    }).addTo(map);
-  }
+  state.mapStyleLoaded = false;
+  map.setStyle(buildMapLibreStyle(key));
 }
 
 async function loadPortfolio(refresh = false) {
@@ -629,26 +966,41 @@ function renderQuickSitePills() {
 }
 
 function renderPortfolioMarkers() {
-  if (!portfolioGroup) return;
-  portfolioGroup.clearLayers();
+  if (!map || typeof maplibregl === "undefined") return;
+  portfolioMarkers.forEach((m) => m.remove());
+  portfolioMarkers = [];
   for (const s of state.sites) {
+    if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue;
     const isActive = s.id === state.activeSiteId;
     const dotColor = colorForAlertDot(s.telemetry?.risk?.alert_level);
     const pulseHtml = isActive ? `<span class="site-marker-pulse" aria-hidden="true"></span>` : "";
-    const marker = L.marker([s.lat, s.lon], {
-      icon: L.divIcon({
-        className: "",
-        html: `<div class="site-marker-wrap">${pulseHtml}<div class="site-marker-badge ${isActive ? "active" : ""}"><span class="marker-status-dot" style="background:${dotColor};"></span>${escapeHtml(s.code)} · ${s.site_elev_m}m</div></div>`,
-        iconAnchor: [46, 14],
-      }),
-      zIndexOffset: isActive ? 1000 : 100,
+
+    const el = document.createElement("div");
+    el.className = "site-marker-wrap";
+    el.style.cursor = "pointer";
+    el.innerHTML = `${pulseHtml}<div class="site-marker-badge ${isActive ? "active" : ""}"><span class="marker-status-dot" style="background:${dotColor};"></span>${escapeHtml(s.code)} · ${s.site_elev_m}m</div>`;
+
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      selectSite(s.id, true);
     });
-    marker.on("click", () => selectSite(s.id, true));
-    marker.bindTooltip(
-      `<strong>${escapeHtml(s.name)}</strong><br/>Ground: ${s.site_elev_m} m ASL | Margin: +${s.site_hand_m} m<br/>Nearest Water: ${s.nearest_waterbody ? escapeHtml(s.nearest_waterbody.name) + " (" + s.nearest_waterbody.distance_from_center_m + " m)" : "—"}`,
-      { direction: "top" }
-    );
-    marker.addTo(portfolioGroup);
+    el.addEventListener("mouseenter", () => {
+      const pop = getHoverPopup();
+      if (pop) {
+        pop
+          .setLngLat([s.lon, s.lat])
+          .setHTML(`<strong>${escapeHtml(s.name)}</strong><br/>Ground: ${s.site_elev_m} m ASL | Margin: +${s.site_hand_m} m<br/>Nearest Water: ${s.nearest_waterbody ? escapeHtml(s.nearest_waterbody.name) + " (" + s.nearest_waterbody.distance_from_center_m + " m)" : "—"}`)
+          .addTo(map);
+      }
+    });
+    el.addEventListener("mouseleave", () => {
+      if (hoverPopup) hoverPopup.remove();
+    });
+
+    const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+      .setLngLat([s.lon, s.lat])
+      .addTo(map);
+    portfolioMarkers.push(marker);
   }
 }
 
@@ -971,7 +1323,7 @@ function renderDetailPanels(d) {
         if (w.closest_point) {
           state.activeWaterTarget = { siteId: d.id, osmId: w.osm_id, pt: w.closest_point };
           if (map && Number.isFinite(w.closest_point.lat) && Number.isFinite(w.closest_point.lon)) {
-            map.panTo([w.closest_point.lat, w.closest_point.lon]);
+            map.easeTo({ center: [w.closest_point.lon, w.closest_point.lat], duration: 500 });
           }
           try {
             const cs = await apiJson(
@@ -1089,18 +1441,28 @@ function renderCrossSectionChart(cs, targetPt) {
   if (labelEl) {
     labelEl.textContent = `${cs.target_name || "Target"} (${cs.waterbody_edge_dist_m ?? 0}m)`;
   }
-  if (crossSectionConnector && map) {
-    map.removeLayer(crossSectionConnector);
-    crossSectionConnector = null;
-  }
-  if (targetPt && state.activeDetail && map && Number.isFinite(state.activeDetail.lat) && Number.isFinite(targetPt.lat)) {
-    crossSectionConnector = L.polyline(
-      [
-        [state.activeDetail.lat, state.activeDetail.lon],
-        [targetPt.lat, targetPt.lon],
+  if (targetPt && state.activeDetail && Number.isFinite(state.activeDetail.lat) && Number.isFinite(targetPt.lat)) {
+    state.geoData.connector = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [state.activeDetail.lon, state.activeDetail.lat],
+              [targetPt.lon, targetPt.lat],
+            ],
+          },
+        },
       ],
-      { color: "#FBFBF9", weight: 2.5, dashArray: "6 5", opacity: 0.92 }
-    ).addTo(map);
+    };
+  } else {
+    state.geoData.connector = EMPTY_FC;
+  }
+  if (map && state.mapStyleLoaded && map.getSource("connector-source")) {
+    map.getSource("connector-source").setData(state.geoData.connector);
   }
 
   if (typeof Chart === "undefined") return;
@@ -1901,10 +2263,31 @@ function renderHandoverTab(d) {
   if (mapDl) mapDl.href = `/maps/${d.id || "site_1"}.png`;
 }
 
+function circleGeoJsonFeature(lat, lon, radiusM, props = {}) {
+  const steps = 64;
+  const coords = [];
+  const radLat = (lat * Math.PI) / 180;
+  const dLat = radiusM / 111320;
+  const dLon = radiusM / (111320 * Math.max(0.2, Math.cos(radLat)));
+  for (let i = 0; i <= steps; i++) {
+    const theta = (i / steps) * Math.PI * 2;
+    coords.push([lon + dLon * Math.cos(theta), lat + dLat * Math.sin(theta)]);
+  }
+  return {
+    type: "Feature",
+    properties: props,
+    geometry: { type: "LineString", coordinates: coords },
+  };
+}
+
 async function loadHydrologyLayer(siteId) {
-  if (!waterGroup) return;
-  waterGroup.clearLayers();
-  if (!state.layers.water || !siteId) return;
+  state.geoData.water = EMPTY_FC;
+  if (!state.layers.water || !siteId) {
+    if (map && state.mapStyleLoaded && map.getSource("water-source")) {
+      map.getSource("water-source").setData(EMPTY_FC);
+    }
+    return;
+  }
   try {
     let gj = null;
     try {
@@ -1913,27 +2296,23 @@ async function loadHydrologyLayer(siteId) {
       gj = await apiJson(`/api/sites/${siteId}/hydrology`);
     }
     if (!gj || !Array.isArray(gj.features)) return;
-    L.geoJSON(gj, {
-      style: (feat) => {
-        if (feat.properties?.category === "waterbody") {
-          return { color: "#0284c7", weight: 1.5, fillColor: "#0ea5e9", fillOpacity: 0.35 };
-        }
-        return { color: "#38bdf8", weight: 2.2, opacity: 0.85 };
-      },
-      onEachFeature: (feat, layer) => {
-        const p = feat.properties || {};
-        layer.bindTooltip(`<strong>${escapeHtml(p.name || "Water")}</strong><br/>Type: ${escapeHtml(p.kind || "Drain")}`, { sticky: true });
-      },
-    }).addTo(waterGroup);
+    state.geoData.water = gj;
+    if (map && state.mapStyleLoaded && map.getSource("water-source")) {
+      map.getSource("water-source").setData(gj);
+    }
   } catch (err) {
     console.warn("Hydrology layer load error:", err);
   }
 }
 
 async function loadContoursLayer(siteId) {
-  if (!contourGroup) return;
-  contourGroup.clearLayers();
-  if (!state.layers.contours || !siteId) return;
+  state.geoData.contours = EMPTY_FC;
+  if (!state.layers.contours || !siteId) {
+    if (map && state.mapStyleLoaded && map.getSource("contours-source")) {
+      map.getSource("contours-source").setData(EMPTY_FC);
+    }
+    return;
+  }
   try {
     let gj = null;
     try {
@@ -1942,41 +2321,23 @@ async function loadContoursLayer(siteId) {
       gj = await apiJson(`/api/sites/${siteId}/contours?interval=${state.contourInterval}&radius=1300`);
     }
     if (!gj || !Array.isArray(gj.features)) return;
-    let labelCounter = 0;
-    L.geoJSON(gj, {
-      style: (feat) => {
-        const major = feat.properties?.is_major;
-        return {
-          color: major ? "#FBFBF9" : "#C2B89D",
-          weight: major ? 1.7 : 0.8,
-          opacity: major ? 0.85 : 0.45,
-        };
-      },
-      onEachFeature: (feat, layer) => {
-        const p = feat.properties || {};
-        layer.bindTooltip(`Contour: ${p.elevation_m ?? "—"} m ASL`, { sticky: true });
-        if (p.is_major && labelCounter % 3 === 0) {
-          const coords = feat.geometry?.coordinates;
-          if (coords && coords.length > 6) {
-            const mid = coords[Math.floor(coords.length / 2)];
-            L.tooltip({ permanent: true, direction: "center", className: "contour-label" })
-              .setLatLng([mid[1], mid[0]])
-              .setContent(`${escapeHtml(p.label || "")}`)
-              .addTo(contourGroup);
-          }
-        }
-        labelCounter++;
-      },
-    }).addTo(contourGroup);
+    state.geoData.contours = gj;
+    if (map && state.mapStyleLoaded && map.getSource("contours-source")) {
+      map.getSource("contours-source").setData(gj);
+    }
   } catch (err) {
     console.warn("Contours layer load error:", err);
   }
 }
 
 async function loadFloodLayer(siteId) {
-  if (!floodGroup) return;
-  floodGroup.clearLayers();
-  if (!siteId) return;
+  state.geoData.flood = EMPTY_FC;
+  if (!siteId) {
+    if (map && state.mapStyleLoaded && map.getSource("flood-source")) {
+      map.getSource("flood-source").setData(EMPTY_FC);
+    }
+    return;
+  }
 
   let data = null;
   const surgeStr = `${state.surgeM.toFixed(1)}`.replace(".", "_");
@@ -2024,86 +2385,68 @@ async function loadFloodLayer(siteId) {
   if (sim500El) animateNumber(sim500El, m.pct_inundated_500m, "%", 1);
   updateMapA11ySummary(m);
 
-  if (!state.layers.flood || !data || !Array.isArray(data.features)) return;
-  L.geoJSON(data, {
-    style: (feat) => ({
-      stroke: false,
-      fillColor: feat.properties?.color || "#38bdf8",
-      fillOpacity: feat.properties?.opacity || 0.45,
-    }),
-    onEachFeature: (feat, layer) => {
-      layer.bindTooltip(`Flood Depth: ${escapeHtml(feat.properties?.label || "Flooded")}`, { sticky: true });
-    },
-  }).addTo(floodGroup);
+  const fc = (state.layers.flood && data && Array.isArray(data.features)) ? data : EMPTY_FC;
+  state.geoData.flood = fc;
+  if (map && state.mapStyleLoaded && map.getSource("flood-source")) {
+    map.getSource("flood-source").setData(fc);
+  }
 }
 
 function renderBuffersAndParcel(d) {
-  if (!bufferGroup || !parcelGroup) return;
-  bufferGroup.clearLayers();
-  parcelGroup.clearLayers();
-
-  if (state.layers.buffers && Number.isFinite(d.lat) && Number.isFinite(d.lon)) {
-    L.circle([d.lat, d.lon], { radius: 250, color: "#FBFBF9", weight: 1.1, dashArray: "4 6", opacity: 0.65, fill: false }).addTo(bufferGroup);
-    L.circle([d.lat, d.lon], { radius: 500, color: "#C2B89D", weight: 1, dashArray: "4 8", opacity: 0.55, fill: false }).addTo(bufferGroup);
+  const bufferFeats = [];
+  if (state.layers.buffers && d && Number.isFinite(d.lat) && Number.isFinite(d.lon)) {
+    bufferFeats.push(circleGeoJsonFeature(d.lat, d.lon, 250, { color: "#FBFBF9", weight: 1.1, opacity: 0.65 }));
+    bufferFeats.push(circleGeoJsonFeature(d.lat, d.lon, 500, { color: "#C2B89D", weight: 1.0, opacity: 0.55 }));
 
     const nw = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody;
     if (nw && nw.closest_point && Number.isFinite(nw.closest_point.lat) && Number.isFinite(nw.closest_point.lon)) {
-      L.circle([nw.closest_point.lat, nw.closest_point.lon], {
-        radius: 30,
-        color: "#f43f5e",
-        weight: 1.5,
-        dashArray: "4 4",
-        fill: false,
-      })
-        .bindTooltip("30m BDA RMP Lake Buffer Reference")
-        .addTo(bufferGroup);
-      L.circle([nw.closest_point.lat, nw.closest_point.lon], {
-        radius: 75,
-        color: "#C2B89D",
-        weight: 1.5,
-        dashArray: "5 5",
-        fill: false,
-      })
-        .bindTooltip("75m NGT Lake Buffer Benchmark")
-        .addTo(bufferGroup);
+      bufferFeats.push(circleGeoJsonFeature(nw.closest_point.lat, nw.closest_point.lon, 30, { color: "#f43f5e", weight: 1.6, opacity: 0.88 }));
+      bufferFeats.push(circleGeoJsonFeature(nw.closest_point.lat, nw.closest_point.lon, 75, { color: "#C2B89D", weight: 1.5, opacity: 0.85 }));
     }
 
     const nd = d.proximity?.nearest_drain;
     if (nd && nd.closest_point && Number.isFinite(nd.closest_point.lat) && Number.isFinite(nd.closest_point.lon)) {
-      L.circle([nd.closest_point.lat, nd.closest_point.lon], {
-        radius: 25,
-        color: "#38bdf8",
-        weight: 1.5,
-        dashArray: "3 3",
-        fill: false,
-      })
-        .bindTooltip("25m Rajakaluve / Drain Buffer Reference")
-        .addTo(bufferGroup);
+      bufferFeats.push(circleGeoJsonFeature(nd.closest_point.lat, nd.closest_point.lon, 25, { color: "#38bdf8", weight: 1.5, opacity: 0.88 }));
     }
   }
+  state.geoData.buffers = { type: "FeatureCollection", features: bufferFeats };
+  if (map && state.mapStyleLoaded && map.getSource("buffers-source")) {
+    map.getSource("buffers-source").setData(state.geoData.buffers);
+  }
 
-  if (state.layers.parcel && d.parcel && d.parcel.geometry) {
-    L.geoJSON(d.parcel.geometry, {
-      style: { color: "#B5C468", weight: 2.6, fillColor: "#284D09", fillOpacity: 0.24 },
-    })
-      .bindTooltip(`${escapeHtml(d.parcel.label || "Plot Boundary")} (${d.parcel_stats?.area_m2 ?? "—"} m²)`)
-      .addTo(parcelGroup);
+  let parcelFc = EMPTY_FC;
+  if (state.layers.parcel && d?.parcel?.geometry) {
+    const g = d.parcel.geometry;
+    if (g.type === "FeatureCollection") parcelFc = g;
+    else if (g.type === "Feature") parcelFc = { type: "FeatureCollection", features: [g] };
+    else parcelFc = { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: g }] };
+  }
+  state.geoData.parcel = parcelFc;
+  if (map && state.mapStyleLoaded && map.getSource("parcel-source")) {
+    map.getSource("parcel-source").setData(parcelFc);
   }
 }
 
 function syncRasterOverlay(d) {
-  if (!map) return;
-  if (overlayRasterLayer) {
-    map.removeLayer(overlayRasterLayer);
-    overlayRasterLayer = null;
-  }
   const mode = state.layers.hand ? "hand" : state.layers.relief ? "relief" : null;
-  if (!mode || !d.overlay_bounds) return;
-  const overlayUrl = `/overlays/${d.id}_${mode}.png`;
-  overlayRasterLayer = L.imageOverlay(overlayUrl, d.overlay_bounds, {
-    opacity: 0.72,
-    interactive: false,
-  }).addTo(map);
+  if (!mode || !d || !Array.isArray(d.overlay_bounds) || d.overlay_bounds.length < 2) {
+    state.geoData.overlay = null;
+  } else {
+    const south = Number(d.overlay_bounds[0][0]);
+    const west = Number(d.overlay_bounds[0][1]);
+    const north = Number(d.overlay_bounds[1][0]);
+    const east = Number(d.overlay_bounds[1][1]);
+    state.geoData.overlay = {
+      url: `/overlays/${d.id}_${mode}.png`,
+      coordinates: [
+        [west, north],
+        [east, north],
+        [east, south],
+        [west, south],
+      ],
+    };
+  }
+  syncOverlayImageLayer();
 }
 
 function syncSurgeColorMotion(surgeM) {
@@ -2249,13 +2592,20 @@ function updateDrawingStatus() {
   finishBtn.disabled = count < 3;
 }
 
+function clearDrawingLayer() {
+  state.geoData.draw = EMPTY_FC;
+  if (map && state.mapStyleLoaded && map.getSource("draw-source")) {
+    map.getSource("draw-source").setData(EMPTY_FC);
+  }
+}
+
 function startDrawingParcel() {
   state.drawing = true;
   state.drawPoints = [];
-  if (state.drawTempGroup) state.drawTempGroup.clearLayers();
+  clearDrawingLayer();
   document.getElementById("btn-draw-parcel").disabled = true;
   document.getElementById("draw-helper-bar").hidden = false;
-  if (map) map.getContainer().style.cursor = "crosshair";
+  if (map) map.getCanvas().style.cursor = "crosshair";
   updateDrawingStatus();
   showToast("Click corners on the satellite map to trace your plot.");
 }
@@ -2263,10 +2613,10 @@ function startDrawingParcel() {
 function stopDrawingParcel() {
   state.drawing = false;
   state.drawPoints = [];
-  if (state.drawTempGroup) state.drawTempGroup.clearLayers();
+  clearDrawingLayer();
   document.getElementById("btn-draw-parcel").disabled = false;
   document.getElementById("draw-helper-bar").hidden = true;
-  if (map) map.getContainer().style.cursor = "";
+  if (map) map.getCanvas().style.cursor = "";
 }
 
 function undoDrawingPoint() {
@@ -2276,12 +2626,30 @@ function undoDrawingPoint() {
 }
 
 function renderDrawingPreview() {
-  if (state.drawTempGroup) state.drawTempGroup.clearLayers();
-  for (const pt of state.drawPoints) {
-    L.circleMarker(pt, { radius: 5, color: "#B5C468", fillColor: "#FBFBF9", fillOpacity: 1 }).addTo(state.drawTempGroup);
+  const feats = state.drawPoints.map((pt) => ({
+    type: "Feature",
+    properties: {},
+    geometry: { type: "Point", coordinates: [pt[1], pt[0]] },
+  }));
+  if (state.drawPoints.length === 2) {
+    feats.push({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates: state.drawPoints.map((p) => [p[1], p[0]]) },
+    });
+  } else if (state.drawPoints.length >= 3) {
+    const ring = state.drawPoints.map((p) => [p[1], p[0]]);
+    ring.push(ring[0]);
+    feats.push({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "Polygon", coordinates: [ring] },
+    });
   }
-  if (state.drawPoints.length >= 2) {
-    L.polygon(state.drawPoints, { color: "#B5C468", dashArray: "4 4", fillColor: "#284D09", fillOpacity: 0.25 }).addTo(state.drawTempGroup);
+  const fc = { type: "FeatureCollection", features: feats };
+  state.geoData.draw = fc;
+  if (map && state.mapStyleLoaded && map.getSource("draw-source")) {
+    map.getSource("draw-source").setData(fc);
   }
   updateDrawingStatus();
 }
@@ -2568,18 +2936,31 @@ function stepActiveSite(delta) {
 function bindUIEvents() {
   // Portfolio fit view
   document.getElementById("btn-portfolio-view").addEventListener("click", () => {
-    if (!map || !state.sites.length) return;
+    if (!map || !state.sites.length || typeof maplibregl === "undefined") return;
     state.portfolioMode = true;
     document.getElementById("btn-portfolio-view").classList.add("active");
-    const pts = state.sites.map((s) => [s.lat, s.lon]);
+    const bounds = new maplibregl.LngLatBounds();
+    state.sites.forEach((s) => {
+      if (Number.isFinite(s.lon) && Number.isFinite(s.lat)) bounds.extend([s.lon, s.lat]);
+    });
     const ws = document.getElementById("workspace");
     const leftOpen = ws && !ws.classList.contains("left-collapsed") && window.innerWidth > 780;
     const rightOpen = ws && ws.classList.contains("right-open") && window.innerWidth > 1180;
-    map.fitBounds(pts, {
-      paddingTopLeft: [leftOpen ? 340 : 50, 75],
-      paddingBottomRight: [rightOpen ? 430 : 50, 140],
+    map.fitBounds(bounds, {
+      padding: {
+        top: 70,
+        bottom: 110,
+        left: leftOpen ? 340 : 40,
+        right: rightOpen ? 430 : 40,
+      },
+      pitch: state.is3D ? 36 : 0,
+      bearing: 0,
+      duration: prefersReducedMotion() ? 0 : 900,
     });
   });
+
+  // 3D Terrain Tilt Toggle
+  document.getElementById("btn-toggle-3d")?.addEventListener("click", () => toggle3DMode());
 
   // Prev / Next / Recenter / Copy GPS
   document.getElementById("btn-prev-site").addEventListener("click", () => stepActiveSite(-1));

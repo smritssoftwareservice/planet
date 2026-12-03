@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261203-03" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261203-04" />
 </head>
 <body>
   <a href="#map" class="skip-link">Skip to interactive flood map</a>
@@ -185,19 +185,19 @@
 
           <div class="hud-pill glass-panel hud-actions-pill">
             <div id="hud-site-quick-pills" class="hud-quick-sites" role="group" aria-label="Quick site switch pills"></div>
-            <span class="uhd-badge" title="8K Sub-Pixel Retina GIS Engine Active">
+            <button id="btn-toggle-3d" class="btn btn-sm active" type="button" aria-pressed="true" title="Toggle 3D WebGL terrain perspective and tilt">
               <span class="uhd-pulse" aria-hidden="true"></span>
-              <span>8K UHD</span>
-            </span>
+              <span>3D Terrain</span>
+            </button>
             <button id="btn-draw-parcel" class="btn btn-sm" type="button" title="Click points on the satellite map to trace your exact plot boundary">
               <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 20h9" />
                 <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
               </svg>
-              <span>Trace Plot Boundary</span>
+              <span>Trace Plot</span>
             </button>
             <button id="btn-toggle-legend" class="btn btn-sm" type="button" aria-expanded="false" aria-controls="legend-popover" title="Show or hide flood depth and map symbol key">
-              <span>Map Key</span>
+              <span>Key</span>
             </button>
           </div>
         </div>
@@ -774,8 +774,8 @@
     </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="/static/js/app.js?v=20261203-01"></script>
+  <script src="/static/js/app.js?v=20261203-04"></script>
 </body>
 </html>

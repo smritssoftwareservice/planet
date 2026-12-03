@@ -2686,14 +2686,74 @@ textarea[aria-invalid="true"] {
   flex-shrink: 0;
 }
 
-.leaflet-top.leaflet-right {
-  top: 12px;
-  right: 12px;
+.leaflet-top.leaflet-right,
+.maplibregl-ctrl-top-right {
+  top: 10px;
+  right: 10px;
   transition: transform var(--t-move) var(--ease-enter);
 }
 
-.workspace.right-open .leaflet-top.leaflet-right {
+.workspace.right-open .leaflet-top.leaflet-right,
+.workspace.right-open .maplibregl-ctrl-top-right {
   transform: translate3d(calc(-1 * (var(--right-w) + 12px)), 0, 0);
+}
+
+.maplibregl-ctrl-group {
+  background: rgba(8, 10, 7, 0.88) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(194, 184, 157, 0.24) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(2, 2, 2, 0.65) !important;
+}
+
+.maplibregl-ctrl-group button {
+  width: 30px !important;
+  height: 30px !important;
+  background-color: transparent !important;
+  border-color: rgba(194, 184, 157, 0.14) !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgba(194, 184, 157, 0.14) !important;
+}
+
+.maplibregl-ctrl-group button span.maplibregl-ctrl-icon {
+  filter: invert(96%) sepia(8%) saturate(260%) hue-rotate(15deg) brightness(102%) contrast(94%);
+}
+
+.maplibregl-ctrl-group button:hover {
+  background-color: rgba(40, 77, 9, 0.85) !important;
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(2, 2, 2, 0.68) !important;
+  color: rgba(194, 184, 157, 0.72) !important;
+  font-size: 9.5px !important;
+  border-radius: 6px 0 0 0;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: rgba(194, 184, 157, 0.88) !important;
+}
+
+.tf-hover-popup .maplibregl-popup-content {
+  background: rgba(8, 10, 7, 0.94) !important;
+  color: var(--gx-ivory) !important;
+  border: 1px solid rgba(144, 151, 83, 0.45);
+  border-radius: 10px !important;
+  padding: 6px 10px !important;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  line-height: 1.35;
+  box-shadow: 0 10px 28px rgba(2, 2, 2, 0.75);
+  pointer-events: none;
+}
+
+.tf-hover-popup .maplibregl-popup-tip {
+  border-top-color: rgba(8, 10, 7, 0.94) !important;
+  border-bottom-color: rgba(8, 10, 7, 0.94) !important;
 }
 
 .leaflet-control-zoom a {
@@ -2832,7 +2892,8 @@ textarea[aria-invalid="true"] {
   .workspace.right-open .map-hud-bottom {
     right: 14px;
   }
-  .workspace.right-open .leaflet-top.leaflet-right {
+  .workspace.right-open .leaflet-top.leaflet-right,
+  .workspace.right-open .maplibregl-ctrl-top-right {
     transform: none;
   }
 }
