@@ -2639,9 +2639,12 @@ textarea[aria-invalid="true"] {
 }
 
 .site-marker-wrap {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
   display: inline-flex;
   align-items: center;
+  z-index: 2;
 }
 
 .site-marker-pulse {
