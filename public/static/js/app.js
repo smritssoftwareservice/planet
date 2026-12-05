@@ -2558,7 +2558,7 @@ function generateMapSheetFallbackSvg(siteId, siteName) {
       <text x="0" y="20" fill="#C2B89D" font-family="sans-serif" font-size="11" text-anchor="middle" font-weight="bold">N</text>
     </g>
     <rect x="24" y="24" width="380" height="66" rx="10" fill="rgba(2,2,2,0.88)" stroke="rgba(144,151,83,0.45)"/>
-    <text x="40" y="48" fill="#909753" font-family="sans-serif" font-size="12" font-weight="bold" letter-spacing="1">TERRAFLOOD GIS · 240 DPI PRINT SHEET</text>
+    <text x="40" y="48" fill="#00B0A4" font-family="sans-serif" font-size="12" font-weight="bold" letter-spacing="1">PLANETINSIGHTS · 240 DPI PRINT SHEET</text>
     <text x="40" y="72" fill="#FBFBF9" font-family="sans-serif" font-size="15" font-weight="bold">${safeName} (${siteId.toUpperCase()})</text>
     <text x="40" y="470" fill="#C2B89D" font-family="monospace" font-size="11">DATUM: WGS84 / UTM 43N · SRTM + COPERNICUS DEM · 100-YR FLOOD DELINEATION</text>
   </svg>`;
@@ -3312,7 +3312,7 @@ async function openExecutiveReport(openerEl = null) {
       <div class="report-header">
         <div>
           <h1 style="margin:0;font-size:21px;color:#0f172a;">Real Estate Flood Contour &amp; Hydrological Handover Dossier</h1>
-          <p style="margin:4px 0 0;color:#475569;">Prepared by TerraFlood GIS · Terrarium z15 DEM (~4.7m), Copernicus GLO-90, OpenStreetMap Hydrology &amp; Open-Meteo Telemetry</p>
+          <p style="margin:4px 0 0;color:#475569;">Prepared by PLANETINSIGHTS · Terrarium z15 DEM (~4.7m), Copernicus GLO-90, OpenStreetMap Hydrology &amp; Open-Meteo Telemetry</p>
         </div>
         <div style="text-align:right;font-size:12px;color:#475569;">
           <div>Date: ${new Date().toLocaleDateString("en-IN", { dateStyle: "long" })}</div>

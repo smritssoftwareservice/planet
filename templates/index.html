@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>TerraFlood GIS — Real Estate Flood Risk &amp; Plot Handover Workspace</title>
+  <title>PLANETINSIGHTS — Real Estate Flood Risk &amp; Plot Handover Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261205-06" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261205-07" />
 </head>
 <body>
   <a href="#map" class="skip-link">Skip to interactive flood map</a>
@@ -24,18 +24,12 @@
         <span class="btn-label-desktop">Sites</span>
       </button>
 
-      <div class="brand-mark" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="10" fill="#D4FF1E" fill-opacity="0.16" />
-          <path d="M4.5 15.5c2.2-2.2 4.6-2.2 6.8 0s4.6 2.2 6.8 0" stroke="#D4FF1E" stroke-width="2.1" stroke-linecap="round" />
-          <path d="M5.5 10.5c2-1.9 4.2-1.9 6.2 0s4.2 1.9 6.2 0" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" />
-        </svg>
-      </div>
-
       <div class="brand-copy">
-        <h1 class="brand-title">
-          <span>TERRAFLOOD</span>
-          <span class="pill-tag">GIS</span>
+        <h1 class="brand-title planet-logo" aria-label="PLANETINSIGHTS">
+          <span>PL</span><svg class="planet-delta" width="18" height="15" viewBox="0 0 24 20" fill="none" aria-hidden="true">
+            <path d="M2 18.5L12 2L22 18.5H17.6L12 9.1L6.4 18.5H2Z" fill="#00B0A4" />
+            <path d="M12 12.2L15.4 18.5H8.6L12 12.2Z" fill="#00B0A4" />
+          </svg><span>NETINSIGHTS</span>
         </h1>
       </div>
     </div>
@@ -881,7 +875,7 @@
   <div id="guide-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
     <div class="modal-sheet modal-sheet-dark">
       <div class="modal-toolbar">
-        <h2 id="guide-modal-title" class="modal-heading">TerraFlood GIS — Quick Guide &amp; Glossary</h2>
+        <h2 id="guide-modal-title" class="modal-heading">PLANETINSIGHTS — Quick Guide &amp; Glossary</h2>
         <button id="btn-close-guide" class="btn btn-sm" type="button">Close</button>
       </div>
       <div class="guide-body">
@@ -925,7 +919,7 @@
     <div class="modal-sheet">
       <div class="modal-toolbar">
         <div>
-          <h2 id="report-modal-title" class="modal-heading">TerraFlood GIS — Executive Client Handover Dossier</h2>
+          <h2 id="report-modal-title" class="modal-heading">PLANETINSIGHTS — Executive Client Handover Dossier</h2>
           <span class="modal-sub">All 6 Real Estate Sites · Flood Contour &amp; Waterbody Audit</span>
         </div>
         <div class="modal-toolbar-actions">
@@ -941,6 +935,6 @@
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="/static/js/app.js?v=20261205-06"></script>
+  <script src="/static/js/app.js?v=20261205-07"></script>
 </body>
 </html>
