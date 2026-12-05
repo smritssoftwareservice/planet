@@ -29,30 +29,30 @@
   --space-2xl: 48px;
   --space-3xl: 64px;
 
-  /* GolfX Turf & Obsidian Palette */
-  --gx-black: #020202;
-  --gx-turf: #284D09;
-  --gx-turf-bright: #3A6B11;
+  /* GolfX Turf & Volt-Lime Obsidian Palette */
+  --gx-black: #050906;
+  --gx-turf: #182E12;
+  --gx-turf-bright: #284D09;
   --gx-olive: #565437;
-  --gx-ivory: #FBFBF9;
+  --gx-ivory: #FFFFFF;
   --gx-sand: #C2B89D;
-  --gx-sage: #909753;
-  --gx-lime: #B5C468;
+  --gx-sage: #A4C92B;
+  --gx-lime: #D4FF1E;
 
-  --primary: #284D09;
-  --primary-deep: #1D3906;
-  --accent: #909753;
-  --accent-bright: #B5C468;
-  --accent-tint: rgba(144, 151, 83, 0.18);
+  --primary: #D4FF1E;
+  --primary-deep: #A8D40E;
+  --accent: #D4FF1E;
+  --accent-bright: #E4FF66;
+  --accent-tint: rgba(212, 255, 30, 0.16);
   --amber-signal: #C2B89D;
 
-  --g-main: #020202;
-  --g-glass: rgba(8, 10, 7, 0.78);
-  --g-glass-hover: rgba(14, 17, 11, 0.88);
-  --g-card: rgba(12, 14, 10, 0.74);
-  --g-card-hover: rgba(20, 24, 16, 0.84);
-  --g-inset: rgba(2, 2, 2, 0.62);
-  --g-control: rgba(18, 20, 15, 0.84);
+  --g-main: #050906;
+  --g-glass: rgba(10, 16, 11, 0.80);
+  --g-glass-hover: rgba(15, 23, 16, 0.90);
+  --g-card: rgba(11, 17, 12, 0.76);
+  --g-card-hover: rgba(18, 27, 19, 0.86);
+  --g-inset: rgba(255, 255, 255, 0.045);
+  --g-control: rgba(16, 23, 17, 0.86);
 
   /* Luminous Turf & Olive Glass Accents */
   --safe-glass: rgba(40, 77, 9, 0.42);
@@ -263,69 +263,55 @@ textarea,
   flex-direction: column;
 }
 
-/* GolfX Sleek Obsidian Header Command Bar */
+/* GolfX Floating Translucent Command Header */
 .topbar {
-  min-height: 60px;
-  background: linear-gradient(
-    180deg,
-    rgba(2, 2, 2, 0.94) 0%,
-    rgba(10, 13, 8, 0.86) 100%
-  );
-  backdrop-filter: blur(12px) saturate(130%);
-  -webkit-backdrop-filter: blur(12px) saturate(130%);
-  border-bottom: 1px solid rgba(194, 184, 157, 0.14);
-  box-shadow:
-    0 14px 38px rgba(2, 2, 2, 0.65),
-    inset 0 1px 0 rgba(251, 251, 249, 0.12),
-    inset 0 -1px 0 rgba(40, 77, 9, 0.28);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 18px;
-  gap: 14px;
-  position: relative;
-  z-index: 1200;
-}
-
-.topbar::before {
-  content: "";
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 1px;
+  min-height: 60px;
   background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(144, 151, 83, 0.45) 18%,
-    rgba(251, 251, 249, 0.35) 50%,
-    rgba(144, 151, 83, 0.45) 82%,
+    180deg,
+    rgba(6, 11, 7, 0.88) 0%,
+    rgba(6, 11, 7, 0.45) 65%,
     transparent 100%
   );
+  border-bottom: none;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px 8px;
+  gap: 12px;
+  z-index: 1200;
   pointer-events: none;
+}
+
+.topbar > * {
+  pointer-events: auto;
+}
+
+.topbar::before {
+  display: none;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
 .brand-mark {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(40, 77, 9, 0.85) 0%, rgba(2, 2, 2, 0.92) 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(144, 151, 83, 0.60);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(12, 19, 13, 0.82);
+  border: 1px solid rgba(212, 255, 30, 0.36);
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow:
-    inset 0 1px 0 rgba(251, 251, 249, 0.25),
-    0 4px 16px rgba(40, 77, 9, 0.40);
+  box-shadow: 0 0 18px rgba(212, 255, 30, 0.18);
   transition: transform var(--t-micro) var(--ease-enter), box-shadow var(--t-base) var(--ease-enter);
 }
 
@@ -590,16 +576,16 @@ textarea,
   border-color: rgba(144, 151, 83, 0.35);
 }
 
-/* Workspace & Map Stage with GolfX Turf & Obsidian Ambient Vignette */
+/* Workspace & Map Stage Full-Bleed Arena */
 .workspace {
   position: relative;
   width: 100%;
-  height: calc(100vh - 60px);
+  height: 100vh;
   overflow: hidden;
   background:
-    radial-gradient(circle at 14% 20%, rgba(40, 77, 9, 0.24) 0%, transparent 45%),
-    radial-gradient(circle at 86% 80%, rgba(86, 84, 55, 0.20) 0%, transparent 48%),
-    #020202;
+    radial-gradient(circle at 12% 16%, rgba(212, 255, 30, 0.14) 0%, transparent 42%),
+    radial-gradient(circle at 88% 82%, rgba(40, 77, 9, 0.22) 0%, transparent 48%),
+    #050906;
 }
 
 .map-stage {
@@ -608,18 +594,16 @@ textarea,
   background: transparent;
 }
 
-/* Subtle split-tone edge vignette to ground floating obsidian panels */
+/* Edge-softening atmospheric vignette so floating left/right HUD cards read cleanly */
 .map-stage::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 410;
-  background: radial-gradient(
-    ellipse at 50% 48%,
-    transparent 52%,
-    rgba(2, 2, 2, 0.45) 100%
-  );
+  background:
+    linear-gradient(90deg, rgba(5, 9, 6, 0.72) 0%, rgba(5, 9, 6, 0.24) 22%, transparent 36%, transparent 64%, rgba(5, 9, 6, 0.26) 78%, rgba(5, 9, 6, 0.74) 100%),
+    linear-gradient(180deg, rgba(5, 9, 6, 0.56) 0%, transparent 16%, transparent 82%, rgba(5, 9, 6, 0.68) 100%);
 }
 
 #map {
@@ -634,11 +618,11 @@ textarea,
 /* Left Glass Rail (overflow: hidden keeps masked rim & grain pinned) */
 .sidebar-left {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  bottom: 12px;
+  top: 66px;
+  left: 14px;
+  bottom: 14px;
   width: var(--left-w);
-  border-radius: var(--r-lg);
+  border-radius: 20px;
   overflow: hidden;
   z-index: 1030;
   contain: layout style;
@@ -660,11 +644,11 @@ textarea,
 /* Right Glass Inspector Drawer */
 .sidebar-right {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  bottom: 12px;
+  top: 66px;
+  right: 14px;
+  bottom: 14px;
   width: min(var(--right-w), calc(100vw - 24px));
-  border-radius: var(--r-lg);
+  border-radius: 20px;
   overflow: hidden;
   z-index: 1060;
   contain: layout style;
@@ -1360,17 +1344,22 @@ textarea,
 
 /* Plot Tracing Bar */
 .draw-helper-bar {
-  position: relative;
+  position: absolute;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 960;
   pointer-events: auto;
-  border-radius: var(--r-md);
-  padding: 8px 14px;
+  border-radius: 999px;
+  padding: 7px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  background: rgba(14, 24, 10, 0.90);
-  border: 1px solid rgba(144, 151, 83, 0.55);
+  background: rgba(11, 18, 12, 0.92);
+  border: 1px solid rgba(212, 255, 30, 0.45);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
 }
 
 .draw-helper-bar[hidden] {
@@ -3014,6 +3003,825 @@ textarea[aria-invalid="true"] {
   }
   .modal-body {
     padding: 16px;
+  }
+}
+
+/* ==========================================================================
+   GOLFX 1:1 CLONED HUD LAYOUT, CARDS, PILLS, RAIN BARS & BOTTOM DOCK
+   ========================================================================== */
+
+.brand-title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  gap: 7px;
+}
+
+.brand-title .pill-tag {
+  background: rgba(212, 255, 30, 0.14);
+  color: var(--gx-lime);
+  border: 1px solid rgba(212, 255, 30, 0.32);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.gx-pill-btn {
+  border-radius: 999px !important;
+  height: 36px;
+  padding: 0 14px !important;
+  background: rgba(14, 21, 15, 0.80) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  color: #fff !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.gx-pill-btn.is-open,
+.gx-pill-btn:hover {
+  border-color: rgba(212, 255, 30, 0.55) !important;
+  color: var(--gx-lime) !important;
+}
+
+.gx-nav-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(13, 20, 14, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.50);
+}
+
+.gx-nav-capsule .gx-nav-btn {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gx-nav-capsule .gx-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.gx-nav-capsule .gx-nav-lime.active,
+.gx-nav-capsule .gx-nav-lime.active:hover {
+  background: var(--gx-lime) !important;
+  color: #080E08 !important;
+  border-color: var(--gx-lime) !important;
+  font-weight: 700;
+  box-shadow: 0 0 22px rgba(212, 255, 30, 0.38);
+}
+
+.gx-nav-capsule .gx-nav-lime.active svg {
+  stroke: #080E08;
+}
+
+.gx-circle-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(13, 20, 14, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.88);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease, background 180ms ease;
+}
+
+.gx-circle-btn:hover,
+.gx-circle-btn[aria-expanded="true"] {
+  border-color: rgba(212, 255, 30, 0.55);
+  color: var(--gx-lime);
+}
+
+.gx-profile-btn {
+  height: 38px;
+  padding: 3px 12px 3px 4px !important;
+  border-radius: 999px !important;
+  background: rgba(13, 20, 14, 0.82) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+}
+
+.gx-profile-btn.active,
+.gx-profile-btn:hover {
+  border-color: rgba(212, 255, 30, 0.55) !important;
+}
+
+.gx-avatar-ring {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.gx-avatar-ring .hud-risk-num {
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.gx-profile-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.08;
+  text-align: left;
+}
+
+.gx-profile-copy strong {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.gx-profile-copy small {
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+/* Floating Left & Right GolfX Telemetry Columns */
+.gx-hud-col {
+  position: absolute;
+  top: 72px;
+  bottom: 18px;
+  width: 266px;
+  z-index: 880;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+  transition: transform 280ms var(--ease-enter), opacity 220ms var(--ease-enter);
+}
+
+.gx-hud-left {
+  left: 18px;
+  justify-content: flex-start;
+}
+
+.gx-hud-right {
+  right: 18px;
+  justify-content: flex-start;
+}
+
+.gx-hud-col > * {
+  pointer-events: auto;
+}
+
+.workspace:not(.left-collapsed) .gx-hud-left {
+  opacity: 0;
+  transform: translate3d(-24px, 0, 0);
+  pointer-events: none;
+}
+
+.workspace:not(.left-collapsed) .gx-hud-left > * {
+  pointer-events: none;
+}
+
+.workspace.right-open .gx-hud-right {
+  opacity: 0;
+  transform: translate3d(24px, 0, 0);
+  pointer-events: none;
+}
+
+.workspace.right-open .gx-hud-right > * {
+  pointer-events: none;
+}
+
+/* Left Hero Header (Transparent over Left Vignette) */
+.gx-hero-block {
+  padding: 4px 2px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gx-hero-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.gx-lime-chip {
+  background: var(--gx-lime);
+  color: #091009;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  letter-spacing: -0.01em;
+}
+
+.gx-live-chip {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  padding: 3px 9px !important;
+  border-radius: 999px !important;
+}
+
+.gx-hero-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.72);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gx-hero-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.68);
+  flex-wrap: wrap;
+}
+
+/* GolfX Frosted Obsidian Card */
+.gx-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 13px 14px;
+  background: rgba(11, 18, 12, 0.76);
+  backdrop-filter: blur(12px) saturate(125%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gx-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gx-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.gx-expand-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+
+.gx-expand-btn:hover {
+  border-color: var(--gx-lime);
+  color: var(--gx-lime);
+  background: rgba(212, 255, 30, 0.12);
+}
+
+.gx-sub-pill {
+  align-self: flex-start;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--gx-lime);
+  background: rgba(212, 255, 30, 0.10);
+  border: 1px solid rgba(212, 255, 30, 0.25);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.gx-big-metric-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.gx-big-metric {
+  font-size: 29px;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.gx-big-unit {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.gx-mini-tile-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.gx-mini-tile {
+  border-radius: 13px;
+  padding: 9px 10px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gx-mini-tile strong {
+  font-size: 16px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+.gx-mini-tile span {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+/* AI Flood Advisory Card with Bottom Lime Dome Glow */
+.gx-advisory-card {
+  padding-bottom: 34px;
+}
+
+.gx-advisory-body {
+  margin: 0;
+  font-size: 11.8px;
+  line-height: 1.46;
+  color: rgba(255, 255, 255, 0.82);
+  position: relative;
+  z-index: 2;
+}
+
+.gx-advisory-dome {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -24px;
+  height: 54px;
+  border-radius: 50% 50% 0 0;
+  background: radial-gradient(ellipse at 50% 85%, rgba(212, 255, 30, 0.72) 0%, rgba(164, 201, 43, 0.34) 48%, transparent 78%);
+  border-top: 1.5px solid rgba(212, 255, 30, 0.55);
+  box-shadow: 0 -8px 26px rgba(212, 255, 30, 0.25);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Right Card 1: 2x2 Site Statistics */
+.gx-stat-2x2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 8px;
+}
+
+.gx-stat-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gx-stat-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--gx-lime);
+  flex-shrink: 0;
+}
+
+.gx-stat-cell div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.18;
+}
+
+.gx-stat-cell div span {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.gx-stat-cell div strong {
+  font-size: 15px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+/* Right Card 2: 10-Day Rainfall Vertical Pill Bars (Tee Shots Clone) */
+.gx-bar-track {
+  height: 46px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 4px 2px 0;
+}
+
+.gx-bar {
+  flex: 1;
+  min-width: 5px;
+  border-radius: 999px;
+  transition: height 220ms ease;
+}
+
+.gx-bar.is-empty {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gx-bar.is-past {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.gx-bar.is-mid {
+  background: rgba(212, 255, 30, 0.55);
+}
+
+.gx-bar.is-lime {
+  background: var(--gx-lime);
+  box-shadow: 0 0 10px rgba(212, 255, 30, 0.35);
+}
+
+.gx-rain-legend {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.gx-rain-legend div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gx-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.gx-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.gx-dot-white::before { background: rgba(255, 255, 255, 0.80); }
+.gx-dot-lime::before { background: var(--gx-lime); }
+.gx-dot-muted::before { background: #ef4444; }
+
+.gx-rain-legend strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+/* Right Card 3: Flood & Buffer Card (Club Analytics Clone) */
+.gx-buffer-tag {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  padding: 4px 10px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gx-buffer-sub {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.54);
+}
+
+.gx-buffer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.gx-buffer-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gx-buffer-grid div + div {
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  padding-left: 8px;
+}
+
+.gx-buffer-grid span {
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.gx-buffer-grid strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+/* Bottom 3-Zone GolfX Dock */
+.map-hud-bottom {
+  left: 296px !important;
+  right: 296px !important;
+  bottom: 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.workspace:not(.left-collapsed) .map-hud-bottom {
+  left: calc(var(--left-w) + 24px) !important;
+  justify-content: center;
+}
+
+.workspace:not(.left-collapsed) .gx-dock-left {
+  display: none;
+}
+
+.workspace.right-open .map-hud-bottom {
+  right: calc(var(--right-w) + 24px) !important;
+  justify-content: center;
+}
+
+.workspace.right-open .gx-zoom-dock {
+  display: none;
+}
+
+.maplibregl-ctrl-bottom-right {
+  bottom: 2px;
+  right: 16px;
+  opacity: 0.65;
+  pointer-events: auto;
+}
+
+.workspace.right-open .maplibregl-ctrl-bottom-right {
+  right: calc(var(--right-w) + 24px);
+}
+
+.gx-dock-pill {
+  pointer-events: auto;
+  border-radius: 999px;
+  padding: 5px 8px;
+  background: rgba(11, 18, 12, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.50);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gx-cam-btn {
+  border-radius: 999px !important;
+  min-height: 26px !important;
+  padding: 0 10px !important;
+  font-size: 10.5px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  color: #fff !important;
+}
+
+.gx-cam-btn:hover {
+  border-color: var(--gx-lime) !important;
+  color: var(--gx-lime) !important;
+}
+
+.gx-dock-center {
+  border-radius: 24px !important;
+  padding: 7px 14px 8px !important;
+  min-width: 340px;
+  background: rgba(11, 18, 12, 0.84) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+}
+
+.gx-center-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 5px;
+}
+
+.gx-arrow-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.85);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.gx-arrow-btn:hover {
+  border-color: var(--gx-lime);
+  color: var(--gx-lime);
+}
+
+.gx-orb-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 44px;
+  line-height: 1.08;
+}
+
+.gx-orb-side strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.gx-orb-side span {
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.gx-lime-num {
+  color: var(--gx-lime) !important;
+}
+
+.gx-site-orb {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(212, 255, 30, 0.55);
+  background: radial-gradient(circle at 50% 30%, rgba(212, 255, 30, 0.22), rgba(10, 16, 11, 0.94) 72%);
+  box-shadow: 0 0 22px rgba(212, 255, 30, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.gx-site-orb strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.gx-site-orb span {
+  font-size: 8.5px;
+  color: rgba(255, 255, 255, 0.65);
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.gx-zoom-dock {
+  gap: 2px;
+  padding: 4px 6px;
+}
+
+.gx-zoom-btn {
+  width: 30px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.gx-zoom-btn:hover {
+  background: rgba(212, 255, 30, 0.16);
+  color: var(--gx-lime);
+}
+
+.preset-btn.active {
+  background: var(--gx-lime) !important;
+  color: #080E08 !important;
+  border-color: var(--gx-lime) !important;
+  font-weight: 700 !important;
+}
+
+.site-marker-badge.active {
+  background: rgba(9, 15, 10, 0.94);
+  color: #ffffff;
+  border-color: var(--gx-lime);
+  box-shadow: 0 0 20px rgba(212, 255, 30, 0.36);
+}
+
+.marker-status-dot {
+  box-shadow: 0 0 8px currentColor;
+}
+
+.hud-quick-pill.active {
+  background: var(--gx-lime) !important;
+  color: #080E08 !important;
+  border-color: var(--gx-lime) !important;
+  font-weight: 700;
+}
+
+.workspace.is-map-moving .gx-card,
+.workspace.is-map-moving .gx-nav-capsule,
+.workspace.is-map-moving .gx-dock-pill,
+.workspace.is-map-moving .gx-dock-center,
+.workspace.is-map-moving .gx-pill-btn,
+.workspace.is-map-moving .gx-circle-btn,
+.workspace.is-map-moving .gx-profile-btn {
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
+}
+
+@media (max-width: 1240px) {
+  .gx-hud-col {
+    width: 236px;
+  }
+  .map-hud-bottom {
+    left: 264px !important;
+    right: 264px !important;
+  }
+}
+
+@media (max-width: 1020px) {
+  .gx-hud-col,
+  .gx-dock-left {
+    display: none;
+  }
+  .map-hud-bottom {
+    left: 14px !important;
+    right: 14px !important;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 780px) {
+  .gx-nav-capsule {
+    display: none;
+  }
+  .gx-zoom-dock {
+    display: none;
+  }
+  .gx-dock-center {
+    min-width: 0;
+    width: 100%;
   }
 }
 

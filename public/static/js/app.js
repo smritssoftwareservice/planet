@@ -68,7 +68,7 @@ const BASEMAPS = {
     tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
     attr: "&copy; Esri World Imagery (3D Terrain + WebGL Sharpen)",
     maxNativeZoom: 18,
-    paint: { "raster-contrast": 0.12, "raster-saturation": 0.18, "raster-fade-duration": 0 },
+    paint: { "raster-contrast": 0.14, "raster-saturation": 0.22, "raster-fade-duration": 0 },
   },
   clarity: {
     type: "raster",
@@ -401,12 +401,12 @@ function flyToWithRailOffset(lat, lon, zoom = 16) {
   const leftOpen = !isMobile && !ws.classList.contains("left-collapsed");
   const rightOpen = !isMobile && ws.classList.contains("right-open") && window.innerWidth > 1180;
   const padding = isMobile
-    ? { top: 44, bottom: 110, left: 16, right: 16 }
+    ? { top: 64, bottom: 132, left: 16, right: 16 }
     : {
-        top: 56,
-        bottom: 96,
-        left: leftOpen ? (window.innerWidth <= 1180 ? 300 : 330) : 20,
-        right: rightOpen ? 426 : 20,
+        top: 72,
+        bottom: 132,
+        left: leftOpen ? (window.innerWidth <= 1180 ? 305 : 336) : (window.innerWidth >= 1100 ? 286 : 24),
+        right: rightOpen ? 426 : (window.innerWidth >= 1100 ? 286 : 24),
       };
   const noMotion = prefersReducedMotion();
   const c = map.getCenter();
@@ -724,7 +724,7 @@ function syncTerrainAndLayers() {
       id: "parcel-fill",
       type: "fill",
       source: "parcel-source",
-      paint: { "fill-color": "#284D09", "fill-opacity": 0.25 },
+      paint: { "fill-color": "#B8FF1A", "fill-opacity": 0.20 },
     });
   }
   if (!map.getLayer("parcel-extrusion")) {
@@ -734,10 +734,10 @@ function syncTerrainAndLayers() {
       source: "parcel-source",
       layout: { visibility: state.is3D ? "visible" : "none" },
       paint: {
-        "fill-extrusion-color": "#284D09",
+        "fill-extrusion-color": "#9BE014",
         "fill-extrusion-height": 2.4,
         "fill-extrusion-base": 0,
-        "fill-extrusion-opacity": 0.42,
+        "fill-extrusion-opacity": 0.34,
       },
     });
   }
@@ -746,7 +746,7 @@ function syncTerrainAndLayers() {
       id: "parcel-outline",
       type: "line",
       source: "parcel-source",
-      paint: { "line-color": "#B5C468", "line-width": 2.8, "line-opacity": 0.96 },
+      paint: { "line-color": "#D4FF1E", "line-width": 2.8, "line-opacity": 0.98 },
     });
   }
 
@@ -851,7 +851,6 @@ function initMap() {
     pitchWithRotate: true,
     antialias: true,
   });
-  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
 
   let moveIdleTimer = null;
   map.on("movestart", () => {
@@ -1423,8 +1422,54 @@ function renderDetailPanels(d) {
   const hudBadge = document.getElementById("hud-alert-badge");
   if (hudBadge) {
     hudBadge.textContent = `${alert} · ${riskScore}/100`;
-    hudBadge.className = `badge ${badgeClassForAlert(alert)}`;
+    hudBadge.className = `badge ${badgeClassForAlert(alert)} gx-live-chip`;
   }
+
+  const nwMain = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody || d.proximity?.nearest_drain;
+  const tagEl = document.getElementById("hud-site-tag");
+  if (tagEl) tagEl.textContent = `${d.code || "SITE"} · Live Screening`;
+  const profSub = document.getElementById("gx-profile-sub");
+  if (profSub) profSub.textContent = `${d.code || "Site"} · ${d.site_elev_m ?? 0}m`;
+  const orbNum = document.getElementById("hud-site-orb-num");
+  if (orbNum) {
+    const numMatch = String(d.code || d.id || "01").match(/\d+/);
+    orbNum.textContent = numMatch ? numMatch[0].padStart(2, "0") : "01";
+  }
+  const dockElev = document.getElementById("hud-dock-elev");
+  if (dockElev) dockElev.textContent = `${Math.round(d.site_elev_m ?? 0)}m`;
+  const lakeDistEl = document.getElementById("hud-lake-dist");
+  if (lakeDistEl) {
+    const ld = d.proximity?.buffer_compliance?.nearest_lake_parcel_dist_m ?? nwMain?.distance_from_center_m;
+    lakeDistEl.textContent = ld !== undefined ? `${ld} m` : "—";
+  }
+  const statElev = document.getElementById("hud-stat-elev");
+  if (statElev) statElev.textContent = `${d.site_elev_m ?? 0} m`;
+  const statPlinth = document.getElementById("hud-stat-plinth");
+  if (statPlinth) statPlinth.textContent = `${d.parcel_stats?.recommended_min_plinth_m ?? "—"} m`;
+  const statSlope = document.getElementById("hud-stat-slope");
+  if (statSlope) statSlope.textContent = `${d.site_slope_pct ?? 0}%`;
+  const statRisk = document.getElementById("hud-stat-risk");
+  if (statRisk) statRisk.textContent = `${Math.round(riskScore)}/100`;
+
+  const compSummary = d.proximity?.buffer_compliance || { tier: "safe" };
+  const advEl = document.getElementById("hud-advisory-text");
+  if (advEl) {
+    const plinthTxt = d.parcel_stats?.recommended_min_plinth_m ? `${d.parcel_stats.recommended_min_plinth_m} m ASL` : "safe datum";
+    if (compSummary.tier === "critical") {
+      advEl.textContent = `Keep floor plinth at ${plinthTxt}. Plot lies ${compSummary.nearest_lake_parcel_dist_m ?? "—"} m from ${nwMain?.name || "waterbody"} (inside 30m BDA setback).`;
+    } else if (compSummary.tier === "warning" || handVal < 3.0) {
+      advEl.textContent = `Maintain minimum plinth at ${plinthTxt} with +${handVal.toFixed(2)} m drain freeboard and perimeter storm drains.`;
+    } else {
+      advEl.textContent = `Elevated +${handVal.toFixed(2)} m above drainage (${compSummary.nearest_lake_parcel_dist_m ?? "—"} m from lake). Build plinth at ${plinthTxt}.`;
+    }
+  }
+  const bufPill = document.getElementById("hud-buffer-pill");
+  if (bufPill) {
+    const wName = nwMain?.name || "Nearest Water";
+    const wDist = nwMain?.distance_from_center_m ?? compSummary.nearest_lake_parcel_dist_m ?? "—";
+    bufPill.textContent = `${wName} · ${wDist} m`;
+  }
+  renderGolfXRainBars(d.telemetry);
 
   const drawerCode = document.getElementById("drawer-site-code");
   if (drawerCode) drawerCode.textContent = d.code || "";
@@ -2199,6 +2244,42 @@ async function fetchLiveWeatherForSite(site, showFeedback = false) {
   }
 }
 
+function renderGolfXRainBars(tel) {
+  const wrap = document.getElementById("hud-rain-bars");
+  if (!wrap) return;
+  const hydro = tel?.hydro_metrics || {};
+  const series = (Array.isArray(tel?.daily_series) && tel.daily_series.length)
+    ? tel.daily_series
+    : [
+        { precip_mm: 4.2 }, { precip_mm: 8.5 }, { precip_mm: 5.7 }, { precip_mm: 6.2 },
+        { precip_mm: 12.0 }, { precip_mm: 14.5 }, { precip_mm: 9.0 }, { precip_mm: 3.5 },
+        { precip_mm: 1.0 }, { precip_mm: 0.0 },
+      ];
+  const vals = series.slice(0, 14).map((x) => Math.max(0, Number(x?.precip_mm ?? 0)));
+  while (vals.length < 14) vals.push(0);
+  const maxVal = Math.max(2, ...vals);
+  wrap.innerHTML = vals
+    .map((v, idx) => {
+      const hPct = v <= 0.05 ? 20 : Math.max(32, Math.round((v / maxVal) * 100));
+      const cls = v <= 0.05
+        ? "gx-bar is-empty"
+        : idx < 3
+          ? "gx-bar is-past"
+          : v >= maxVal * 0.45
+            ? "gx-bar is-lime"
+            : "gx-bar is-mid";
+      return `<span class="${cls}" style="height:${hPct}%;" title="${v.toFixed(1)} mm"></span>`;
+    })
+    .join("");
+
+  const pastEl = document.getElementById("hud-rain-past");
+  if (pastEl) pastEl.textContent = `${Number(hydro.past_72h_rain_mm ?? 0).toFixed(1)} mm`;
+  const nextEl = document.getElementById("hud-rain-next");
+  if (nextEl) nextEl.textContent = `${Number(hydro.next_24h_rain_mm ?? 0).toFixed(1)} mm`;
+  const peakEl = document.getElementById("hud-rain-peak");
+  if (peakEl) peakEl.textContent = `${Math.max(...vals).toFixed(1)} mm`;
+}
+
 function renderTelemetryTab(tel) {
   if (!tel) return;
   const srcPill = document.getElementById("live-source-pill");
@@ -2242,8 +2323,11 @@ function renderTelemetryTab(tel) {
   const hudBadge = document.getElementById("hud-alert-badge");
   if (hudBadge) {
     hudBadge.textContent = `${risk.alert_level || "NORMAL"} · ${rVal}/100`;
-    hudBadge.className = `badge ${badgeClassForAlert(risk.alert_level || "NORMAL")}`;
+    hudBadge.className = `badge ${badgeClassForAlert(risk.alert_level || "NORMAL")} gx-live-chip`;
   }
+  renderGolfXRainBars(tel);
+  const statRisk = document.getElementById("hud-stat-risk");
+  if (statRisk) statRisk.textContent = `${Math.round(rVal)}/100`;
   const rainPairEl = document.getElementById("live-rain-pair");
   if (rainPairEl) rainPairEl.textContent = `${hydro.past_72h_rain_mm ?? 0} / ${hydro.next_24h_rain_mm ?? 0} mm`;
   const soilEl = document.getElementById("live-soil");
@@ -2574,6 +2658,13 @@ async function loadFloodLayer(siteId) {
 
   const sim500El = document.getElementById("sim-500m-pct");
   if (sim500El) animateNumber(sim500El, m.pct_inundated_500m, "%", 1);
+
+  const dMirror = document.getElementById("sim-site-depth-mirror");
+  if (dMirror) dMirror.textContent = `${m.site_depth_m.toFixed(2)} m`;
+  const pMirror = document.getElementById("sim-parcel-pct-mirror");
+  if (pMirror) pMirror.textContent = `${plotPct.toFixed(1)}%`;
+  const sMirror = document.getElementById("sim-500m-pct-mirror");
+  if (sMirror) sMirror.textContent = `${m.pct_inundated_500m.toFixed(1)}%`;
   updateMapA11ySummary(m);
 
   if (data && Array.isArray(data.features)) {
@@ -2725,6 +2816,18 @@ function updateInstantFloodMetrics(surgeM) {
   if (sim500El) {
     sim500El.textContent = `${pct500m.toFixed(1)}%`;
   }
+  const dMirror = document.getElementById("sim-site-depth-mirror");
+  if (dMirror) {
+    dMirror.textContent = `${siteDepth.toFixed(2)} m`;
+    dMirror.style.color = siteDepth > 0 ? "#fecdd3" : "#D4FF1E";
+  }
+  const pMirror = document.getElementById("sim-parcel-pct-mirror");
+  if (pMirror) {
+    pMirror.textContent = `${parcelPct.toFixed(1)}%`;
+    pMirror.style.color = parcelPct > 15 ? "#fecdd3" : parcelPct > 0 ? "#fde68a" : "#D4FF1E";
+  }
+  const sMirror = document.getElementById("sim-500m-pct-mirror");
+  if (sMirror) sMirror.textContent = `${pct500m.toFixed(1)}%`;
 }
 
 function setSurgeLevel(val) {
@@ -3410,6 +3513,29 @@ function bindUIEvents() {
   document.getElementById("drawer-backdrop").addEventListener("click", () => {
     setLeftSidebarOpen(false);
     setRightSidebarOpen(false);
+  });
+
+  // GolfX quick-expand buttons & bottom-right zoom pill
+  document.getElementById("btn-advisory-open-details")?.addEventListener("click", () => {
+    switchInspectorTab("overview");
+    setRightSidebarOpen(true);
+  });
+  document.getElementById("btn-stats-open-details")?.addEventListener("click", () => {
+    switchInspectorTab("overview");
+    setRightSidebarOpen(true);
+  });
+  document.getElementById("btn-rain-open-weather")?.addEventListener("click", () => {
+    switchInspectorTab("weather");
+    setRightSidebarOpen(true);
+  });
+  document.getElementById("btn-buffer-open-details")?.addEventListener("click", () => {
+    switchInspectorTab("parcel");
+    setRightSidebarOpen(true);
+  });
+  document.getElementById("btn-map-zoom-in")?.addEventListener("click", () => map?.zoomIn({ duration: 220 }));
+  document.getElementById("btn-map-zoom-out")?.addEventListener("click", () => map?.zoomOut({ duration: 220 }));
+  document.getElementById("btn-map-reset-north")?.addEventListener("click", () => {
+    map?.easeTo({ bearing: 0, pitch: state.is3D ? 45 : 0, duration: 260 });
   });
 
   // Inspector Tabs + resize/font-load indicator alignment
