@@ -48,6 +48,8 @@ const state = {
 
 let map;
 let portfolioMarkers = [];
+let waypointMarkers = [];
+let waypointPopup = null;
 let hoverPopup = null;
 
 let crossSectionChart = null;
@@ -724,7 +726,7 @@ function syncTerrainAndLayers() {
       id: "parcel-fill",
       type: "fill",
       source: "parcel-source",
-      paint: { "fill-color": "#B8FF1A", "fill-opacity": 0.20 },
+      paint: { "fill-color": "#C6FF00", "fill-opacity": 0.18 },
     });
   }
   if (!map.getLayer("parcel-extrusion")) {
@@ -734,7 +736,7 @@ function syncTerrainAndLayers() {
       source: "parcel-source",
       layout: { visibility: state.is3D ? "visible" : "none" },
       paint: {
-        "fill-extrusion-color": "#9BE014",
+        "fill-extrusion-color": "#9ACD32",
         "fill-extrusion-height": 2.4,
         "fill-extrusion-base": 0,
         "fill-extrusion-opacity": 0.34,
@@ -746,7 +748,7 @@ function syncTerrainAndLayers() {
       id: "parcel-outline",
       type: "line",
       source: "parcel-source",
-      paint: { "line-color": "#D4FF1E", "line-width": 2.8, "line-opacity": 0.98 },
+      paint: { "line-color": "#C6FF00", "line-width": 2.8, "line-opacity": 0.98 },
     });
   }
 
@@ -809,6 +811,8 @@ function toggle3DMode(forceState = null) {
     btn.classList.toggle("active", state.is3D);
     btn.setAttribute("aria-pressed", String(state.is3D));
   }
+  document.getElementById("btn-cam-3d")?.classList.toggle("active", state.is3D);
+  document.getElementById("btn-cam-2d")?.classList.toggle("active", !state.is3D);
   if (!map) return;
   try {
     if (map.getTerrain()) map.setTerrain(null);
@@ -1407,6 +1411,19 @@ function renderDetailPanels(d) {
     const tVal = cur.temperature_c !== undefined ? `${cur.temperature_c}°C` : "—";
     hudWeatherEl.textContent = `${tVal} · ${cur.weather_label || "Clear"}`;
   }
+  const hudWindEl = document.getElementById("hud-wind-val");
+  if (hudWindEl) {
+    const wSpd = cur.wind_kmh !== undefined ? `${cur.wind_kmh} km/h` : "—";
+    const wDir = cur.wind_dir ? ` ${cur.wind_dir}` : "";
+    hudWindEl.textContent = `${wSpd}${wDir}`;
+  }
+  const hudCondTemp = document.getElementById("hud-cond-temp");
+  if (hudCondTemp) hudCondTemp.textContent = cur.temperature_c !== undefined ? `${Math.round(cur.temperature_c)}°C` : "—";
+  const hudCondHum = document.getElementById("hud-cond-hum");
+  if (hudCondHum) hudCondHum.textContent = cur.humidity_pct !== undefined ? `${Math.round(cur.humidity_pct)}%` : "—";
+
+  const advTs = document.getElementById("hud-advisory-time");
+  if (advTs) advTs.textContent = `● Updated ${formatSyncTime(d.telemetry?.fetched_at_utc) || "live"}`;
 
   const riskScore = Math.max(0, Math.min(100, Number(d.telemetry?.risk?.score ?? 0)));
   const ringArc = document.getElementById("hud-risk-ring-arc");
@@ -1414,7 +1431,7 @@ function renderDetailPanels(d) {
   if (ringArc) {
     const circ = 94.25;
     ringArc.style.strokeDashoffset = (circ - (riskScore / 100) * circ).toFixed(2);
-    ringArc.style.stroke = riskScore >= 60 ? "#E11D48" : riskScore >= 32 ? "#C2B89D" : "#B5C468";
+    ringArc.style.stroke = riskScore >= 60 ? "#E11D48" : riskScore >= 32 ? "#A7B3A9" : "#C6FF00";
   }
   if (ringNum) ringNum.textContent = String(Math.round(riskScore));
 
@@ -1470,6 +1487,7 @@ function renderDetailPanels(d) {
     bufPill.textContent = `${wName} · ${wDist} m`;
   }
   renderGolfXRainBars(d.telemetry);
+  renderSurveyWaypoints(d);
 
   const drawerCode = document.getElementById("drawer-site-code");
   if (drawerCode) drawerCode.textContent = d.code || "";
@@ -2141,7 +2159,7 @@ async function fetchLiveWeatherForSite(site, showFeedback = false) {
   const lon = site.lon;
 
   try {
-    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}&daily=precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&past_days=3&forecast_days=7&timezone=Asia%2FKolkata`;
+    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}&daily=precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&past_days=3&forecast_days=7&timezone=Asia%2FKolkata`;
     const floodUrl = `https://flood-api.open-meteo.com/v1/flood?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}&daily=river_discharge&past_days=7&forecast_days=14`;
 
     const [wRes, fRes] = await Promise.allSettled([
@@ -2189,6 +2207,10 @@ async function fetchLiveWeatherForSite(site, showFeedback = false) {
     const totalScore = Math.max(5, Math.min(100, Math.round(rainScore + handPenalty)));
     const alertLevel = totalScore >= 65 ? "CRITICAL" : totalScore >= 45 ? "WARNING" : totalScore >= 28 ? "WATCH" : "NORMAL";
 
+    const windDeg = Number(wData.current?.wind_direction_10m);
+    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    const windDir = Number.isFinite(windDeg) ? dirs[Math.round(windDeg / 45) % 8] : "";
+
     const tel = {
       source_mode: "live",
       fetched_at_utc: new Date().toISOString(),
@@ -2196,6 +2218,8 @@ async function fetchLiveWeatherForSite(site, showFeedback = false) {
         weather_label: wmoWeatherLabel(wData.current?.weather_code ?? 0),
         temperature_c: Math.round(wData.current?.temperature_2m ?? 25),
         humidity_pct: Math.round(wData.current?.relative_humidity_2m ?? 50),
+        wind_kmh: +(wData.current?.wind_speed_10m ?? 12).toFixed(1),
+        wind_dir: windDir,
       },
       hydro_metrics: {
         past_72h_rain_mm: past72h,
@@ -2241,6 +2265,79 @@ async function fetchLiveWeatherForSite(site, showFeedback = false) {
     if (showFeedback) {
       showToast(`Weather sync fallback: ${err.message}`, true);
     }
+  }
+}
+
+function renderSurveyWaypoints(d) {
+  if (!map || typeof maplibregl === "undefined") return;
+  waypointMarkers.forEach((m) => m.remove());
+  waypointMarkers = [];
+  if (waypointPopup) {
+    waypointPopup.remove();
+    waypointPopup = null;
+  }
+  if (!d || !Number.isFinite(d.lat) || !Number.isFinite(d.lon)) return;
+
+  const pts = [];
+  const nw = d.proximity?.nearest_major_lake || d.proximity?.nearest_waterbody;
+  const nd = d.proximity?.nearest_drain;
+
+  if (nw?.closest_point && Number.isFinite(nw.closest_point.lat) && Number.isFinite(nw.closest_point.lon)) {
+    const midLat = (d.lat + nw.closest_point.lat) / 2;
+    const midLon = (d.lon + nw.closest_point.lon) / 2;
+    const midDist = Math.round(Number(nw.distance_from_center_m ?? 120) / 2);
+    pts.push({
+      pin: "WP 1",
+      tag: `${midDist} m`,
+      title: `Mid-Corridor to ${nw.name || "Lake"}`,
+      lat: midLat,
+      lon: midLon,
+      dist: `${midDist} m from plot`,
+      elev: `${(Number(d.site_elev_m ?? 920) - Number(d.site_hand_m ?? 1.5) * 0.45).toFixed(1)} m ASL`,
+    });
+    pts.push({
+      pin: "LAKE",
+      tag: `${nw.distance_from_center_m ?? "—"} m`,
+      title: nw.name || "Nearest Waterbody",
+      lat: nw.closest_point.lat,
+      lon: nw.closest_point.lon,
+      dist: `${nw.distance_from_center_m ?? "—"} m (${nw.direction || ""})`,
+      elev: `${nw.water_surface_elev_m !== undefined && nw.water_surface_elev_m !== null ? nw.water_surface_elev_m + " m FTL" : "Bank edge"}`,
+    });
+  }
+  if (nd?.closest_point && Number.isFinite(nd.closest_point.lat) && Number.isFinite(nd.closest_point.lon)) {
+    pts.push({
+      pin: "DRAIN",
+      tag: `${nd.distance_from_center_m ?? "—"} m`,
+      title: nd.name || "Stormwater Drain",
+      lat: nd.closest_point.lat,
+      lon: nd.closest_point.lon,
+      dist: `${nd.distance_from_center_m ?? "—"} m (${nd.direction || ""})`,
+      elev: `${nd.site_freeboard_m !== null && nd.site_freeboard_m !== undefined ? "+" + nd.site_freeboard_m + " m margin" : "Channel edge"}`,
+    });
+  }
+
+  for (const wp of pts) {
+    const el = document.createElement("div");
+    el.className = "tf-waypoint-wrap";
+    el.innerHTML = `<span class="tf-waypoint-dot" aria-hidden="true"></span><span class="tf-waypoint-tag mono">${escapeHtml(wp.tag)}</span>`;
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (waypointPopup) waypointPopup.remove();
+      waypointPopup = new maplibregl.Popup({
+        closeButton: true,
+        closeOnClick: true,
+        className: "tf-waypoint-popup",
+        offset: 14,
+      })
+        .setLngLat([wp.lon, wp.lat])
+        .setHTML(
+          `<div class="tf-wp-card"><span class="tf-wp-badge">${escapeHtml(wp.pin)}</span><div class="tf-wp-meta"><div><span>${escapeHtml(wp.title)}</span></div><div><span>Distance</span><strong>${escapeHtml(wp.dist)}</strong></div><div><span>Datum</span><strong>${escapeHtml(wp.elev)}</strong></div></div></div>`
+        )
+        .addTo(map);
+    });
+    const m = new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([wp.lon, wp.lat]).addTo(map);
+    waypointMarkers.push(m);
   }
 }
 
@@ -2311,6 +2408,18 @@ function renderTelemetryTab(tel) {
     const tVal = cur.temperature_c !== undefined ? `${cur.temperature_c}°C` : "—";
     hudWeatherEl.textContent = `${tVal} · ${cur.weather_label || "Clear"}`;
   }
+  const hudWindEl = document.getElementById("hud-wind-val");
+  if (hudWindEl) {
+    const wSpd = cur.wind_kmh !== undefined ? `${cur.wind_kmh} km/h` : "—";
+    const wDir = cur.wind_dir ? ` ${cur.wind_dir}` : "";
+    hudWindEl.textContent = `${wSpd}${wDir}`;
+  }
+  const hudCondTemp = document.getElementById("hud-cond-temp");
+  if (hudCondTemp) hudCondTemp.textContent = cur.temperature_c !== undefined ? `${Math.round(cur.temperature_c)}°C` : "—";
+  const hudCondHum = document.getElementById("hud-cond-hum");
+  if (hudCondHum) hudCondHum.textContent = cur.humidity_pct !== undefined ? `${Math.round(cur.humidity_pct)}%` : "—";
+  const advTs = document.getElementById("hud-advisory-time");
+  if (advTs) advTs.textContent = `● Updated ${formatSyncTime(tel.fetched_at_utc) || "live"}`;
   const rVal = Math.max(0, Math.min(100, Number(risk.score ?? 0)));
   const ringArc = document.getElementById("hud-risk-ring-arc");
   const ringNum = document.getElementById("hud-risk-num");
@@ -3536,6 +3645,116 @@ function bindUIEvents() {
   document.getElementById("btn-map-zoom-out")?.addEventListener("click", () => map?.zoomOut({ duration: 220 }));
   document.getElementById("btn-map-reset-north")?.addEventListener("click", () => {
     map?.easeTo({ bearing: 0, pitch: state.is3D ? 45 : 0, duration: 260 });
+  });
+  document.getElementById("btn-cam-3d")?.addEventListener("click", () => toggle3DMode(true));
+  document.getElementById("btn-cam-2d")?.addEventListener("click", () => toggle3DMode(false));
+
+  // Quick Search & Settings Popovers (Top-right GolfX 🔍 and ⚙️ triggers)
+  const searchBtn = document.getElementById("btn-open-search");
+  const searchPop = document.getElementById("search-popover");
+  const searchInp = document.getElementById("gx-quick-search-input");
+  const searchRes = document.getElementById("gx-quick-search-results");
+  const settingsBtn = document.getElementById("btn-open-settings");
+  const settingsPop = document.getElementById("settings-popover");
+
+  function renderQuickSearchList(q = "") {
+    if (!searchRes) return;
+    const term = q.trim().toLowerCase();
+    const list = (state.sites || []).filter(
+      (s) =>
+        !term ||
+        `${s.code} ${s.name} ${s.short_name} ${s.corridor}`.toLowerCase().includes(term)
+    );
+    searchRes.innerHTML = list.length
+      ? list
+          .map(
+            (s) => `<button type="button" class="gx-search-item" data-sid="${escapeHtml(s.id)}"><strong>${escapeHtml(s.code)} · ${escapeHtml(s.short_name || s.name)}</strong><span>${escapeHtml(s.corridor || "")} · Elev ${s.site_elev_m ?? 0} m</span></button>`
+          )
+          .join("")
+      : `<div style="font-size:11px;color:#A7B3A9;padding:6px 2px;">No matching sites.</div>`;
+    searchRes.querySelectorAll(".gx-search-item").forEach((b) => {
+      b.addEventListener("click", () => {
+        selectSite(b.dataset.sid, true);
+        if (searchPop) searchPop.hidden = true;
+        searchBtn?.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
+  function syncSettingsPopoverState() {
+    const bm = document.getElementById("gx-settings-basemap");
+    if (bm) bm.value = state.basemap || "satellite";
+    const ci = document.getElementById("gx-settings-contours");
+    if (ci) ci.value = Number(state.contourInterval || 1.0).toFixed(1);
+    document.querySelectorAll(".gx-quick-lyr").forEach((b) => {
+      const cb = document.getElementById(b.dataset.lyr);
+      b.classList.toggle("active", Boolean(cb?.checked));
+    });
+  }
+
+  searchBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = Boolean(searchPop?.hidden);
+    if (settingsPop) settingsPop.hidden = true;
+    settingsBtn?.setAttribute("aria-expanded", "false");
+    setLegendOpen(false);
+    if (searchPop) searchPop.hidden = !open;
+    searchBtn.setAttribute("aria-expanded", String(open));
+    if (open) {
+      renderQuickSearchList(searchInp?.value || "");
+      setTimeout(() => searchInp?.focus(), 40);
+    }
+  });
+  document.getElementById("btn-close-search")?.addEventListener("click", () => {
+    if (searchPop) searchPop.hidden = true;
+    searchBtn?.setAttribute("aria-expanded", "false");
+  });
+  searchInp?.addEventListener("input", (e) => renderQuickSearchList(e.target.value));
+
+  settingsBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = Boolean(settingsPop?.hidden);
+    if (searchPop) searchPop.hidden = true;
+    searchBtn?.setAttribute("aria-expanded", "false");
+    setLegendOpen(false);
+    if (settingsPop) settingsPop.hidden = !open;
+    settingsBtn.setAttribute("aria-expanded", String(open));
+    if (open) syncSettingsPopoverState();
+  });
+  document.getElementById("btn-close-settings")?.addEventListener("click", () => {
+    if (settingsPop) settingsPop.hidden = true;
+    settingsBtn?.setAttribute("aria-expanded", "false");
+  });
+  document.getElementById("gx-settings-basemap")?.addEventListener("change", (e) => {
+    const mainSel = document.getElementById("basemap-select");
+    if (mainSel) mainSel.value = e.target.value;
+    applyBasemap(e.target.value);
+  });
+  document.getElementById("gx-settings-contours")?.addEventListener("change", (e) => {
+    const mainCi = document.getElementById("contour-interval-select");
+    if (mainCi) mainCi.value = e.target.value;
+    state.contourInterval = parseFloat(e.target.value);
+    loadContoursLayer(state.activeSiteId);
+  });
+  document.querySelectorAll(".gx-quick-lyr").forEach((b) => {
+    b.addEventListener("click", () => {
+      const cb = document.getElementById(b.dataset.lyr);
+      if (cb) {
+        cb.checked = !cb.checked;
+        cb.dispatchEvent(new Event("change"));
+        b.classList.toggle("active", cb.checked);
+      }
+    });
+  });
+  document.addEventListener("click", (e) => {
+    if (searchPop && !searchPop.hidden && !searchPop.contains(e.target) && !searchBtn?.contains(e.target)) {
+      searchPop.hidden = true;
+      searchBtn?.setAttribute("aria-expanded", "false");
+    }
+    if (settingsPop && !settingsPop.hidden && !settingsPop.contains(e.target) && !settingsBtn?.contains(e.target)) {
+      settingsPop.hidden = true;
+      settingsBtn?.setAttribute("aria-expanded", "false");
+    }
   });
 
   // Inspector Tabs + resize/font-load indicator alignment

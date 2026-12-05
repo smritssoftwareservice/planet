@@ -6,9 +6,9 @@
   <title>TerraFlood GIS — Real Estate Flood Risk &amp; Plot Handover Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261205-04" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261205-06" />
 </head>
 <body>
   <a href="#map" class="skip-link">Skip to interactive flood map</a>
@@ -105,6 +105,20 @@
     </nav>
 
     <div class="topbar-actions">
+      <button id="btn-open-search" class="gx-circle-btn" type="button" aria-expanded="false" aria-controls="search-popover" title="Quick search sites and corridors" aria-label="Quick site search">
+        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      </button>
+
+      <button id="btn-open-settings" class="gx-circle-btn" type="button" aria-expanded="false" aria-controls="settings-popover" title="Map settings, imagery, and contour intervals" aria-label="Open map settings">
+        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
+        </svg>
+      </button>
+
       <button id="btn-toggle-legend" class="gx-circle-btn" type="button" aria-expanded="false" aria-controls="legend-popover" title="Map symbol and flood depth key" aria-label="Toggle map legend">
         <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
@@ -174,9 +188,17 @@
           <div id="hud-weather-pill" class="gx-sub-pill">— · Clear Sky</div>
           <div class="gx-big-metric-row">
             <span id="hud-site-hand" class="gx-big-metric">—</span>
-            <span class="gx-big-unit">Flood Margin</span>
+            <span class="gx-big-unit">Margin · <span id="hud-wind-val">— km/h</span></span>
           </div>
           <div class="gx-mini-tile-grid">
+            <div class="gx-mini-tile">
+              <strong id="hud-cond-temp" class="mono">—</strong>
+              <span>Temperature</span>
+            </div>
+            <div class="gx-mini-tile">
+              <strong id="hud-cond-hum" class="mono">—</strong>
+              <span>Humidity</span>
+            </div>
             <div class="gx-mini-tile">
               <strong id="hud-site-elev" class="mono">—</strong>
               <span>Ground Elev</span>
@@ -192,11 +214,12 @@
         <div class="gx-card gx-advisory-card">
           <div class="gx-card-head">
             <span class="gx-card-title">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="#D4FF1E" aria-hidden="true"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4Z"/></svg>
-              Flood Advisory
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="#C6FF00" aria-hidden="true"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4Z"/></svg>
+              AI Flood Advisory
             </span>
             <button id="btn-advisory-open-details" class="gx-expand-btn" type="button" title="Open full site details" aria-label="Open full site details">↗</button>
           </div>
+          <div id="hud-advisory-time" class="gx-advisory-ts">● Updated live telemetry</div>
           <p id="hud-advisory-text" class="gx-advisory-body">Evaluating terrain contours, statutory buffers, and storm surge margins...</p>
           <div class="gx-advisory-dome" aria-hidden="true"></div>
         </div>
@@ -285,6 +308,52 @@
         </div>
       </div>
 
+      <!-- Compact Popover Search (Top-Right 🔍 Trigger) -->
+      <div id="search-popover" class="gx-popover glass-panel" hidden role="dialog" aria-label="Quick site search">
+        <div class="legend-head">
+          <span>Quick Site Search</span>
+          <button id="btn-close-search" class="hud-mini-btn" type="button" aria-label="Close Search">✕</button>
+        </div>
+        <input id="gx-quick-search-input" class="input" type="search" placeholder="Search site, corridor, or code..." autocomplete="off" />
+        <div id="gx-quick-search-results" class="gx-search-list"></div>
+      </div>
+
+      <!-- Compact Popover Settings (Top-Right ⚙️ Trigger) -->
+      <div id="settings-popover" class="gx-popover glass-panel" hidden role="dialog" aria-label="Quick map & layer settings">
+        <div class="legend-head">
+          <span>Map &amp; Layer Settings</span>
+          <button id="btn-close-settings" class="hud-mini-btn" type="button" aria-label="Close Settings">✕</button>
+        </div>
+        <div class="gx-settings-row">
+          <label for="gx-settings-basemap">Imagery Layer</label>
+          <select id="gx-settings-basemap" class="select">
+            <option value="satellite">Esri Satellite 3D</option>
+            <option value="clarity">Esri Clarity HQ</option>
+            <option value="google">Google Satellite</option>
+            <option value="hybrid">Google Hybrid</option>
+            <option value="osm">Street Map</option>
+            <option value="topo">OpenTopoMap</option>
+            <option value="dark">Carto Dark</option>
+          </select>
+        </div>
+        <div class="gx-settings-row">
+          <label for="gx-settings-contours">Contour Spacing</label>
+          <select id="gx-settings-contours" class="select">
+            <option value="0.5">0.5 m Dense</option>
+            <option value="1.0" selected>1.0 m Standard</option>
+            <option value="2.0">2.0 m Overview</option>
+          </select>
+        </div>
+        <div class="gx-settings-toggles">
+          <button type="button" class="btn btn-sm gx-quick-lyr" data-lyr="lyr-contours">Contours</button>
+          <button type="button" class="btn btn-sm gx-quick-lyr" data-lyr="lyr-flood">Flood Zones</button>
+          <button type="button" class="btn btn-sm gx-quick-lyr" data-lyr="lyr-water">Lakes</button>
+          <button type="button" class="btn btn-sm gx-quick-lyr" data-lyr="lyr-buffers">Setbacks</button>
+          <button type="button" class="btn btn-sm gx-quick-lyr" data-lyr="lyr-relief">Terrain Shade</button>
+          <button type="button" class="btn btn-sm gx-quick-lyr" data-lyr="lyr-hand">HAND Heatmap</button>
+        </div>
+      </div>
+
       <!-- Compact Popover Map Legend -->
       <div id="legend-popover" class="legend-popover glass-panel" hidden role="region" aria-label="Map symbol and flood depth legend">
         <div class="legend-head">
@@ -309,13 +378,17 @@
       <div id="map-hud-bottom" class="map-hud-bottom">
         <!-- Bottom-Left Camera / Plot Tools Pill -->
         <div class="gx-dock-pill gx-dock-left">
+          <div class="gx-cam-seg" role="group" aria-label="Camera angle">
+            <button id="btn-cam-3d" class="gx-cam-opt active" type="button" title="3D angled perspective">3D</button>
+            <button id="btn-cam-2d" class="gx-cam-opt" type="button" title="Top-down plan view">2D</button>
+          </div>
           <div id="hud-site-quick-pills" class="hud-quick-sites" role="group" aria-label="Quick site switch pills"></div>
           <button id="btn-draw-parcel" class="btn btn-sm gx-cam-btn" type="button" title="Click points on the satellite map to trace your exact plot boundary">
-            <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 20h9" />
               <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
             </svg>
-            <span>Trace Plot</span>
+            <span>Trace</span>
           </button>
         </div>
 
@@ -868,6 +941,6 @@
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="/static/js/app.js?v=20261205-04"></script>
+  <script src="/static/js/app.js?v=20261205-06"></script>
 </body>
 </html>

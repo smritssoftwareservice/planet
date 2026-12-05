@@ -29,30 +29,30 @@
   --space-2xl: 48px;
   --space-3xl: 64px;
 
-  /* GolfX Turf & Volt-Lime Obsidian Palette */
-  --gx-black: #050906;
-  --gx-turf: #182E12;
-  --gx-turf-bright: #284D09;
-  --gx-olive: #565437;
-  --gx-ivory: #FFFFFF;
-  --gx-sand: #C2B89D;
-  --gx-sage: #A4C92B;
-  --gx-lime: #D4FF1E;
+  /* GolfX Dark Emerald Vision Glassmorphism Palette */
+  --gx-black: #07130D;
+  --gx-turf: #0D2116;
+  --gx-turf-bright: #163724;
+  --gx-olive: #4F6355;
+  --gx-ivory: #F5F7F3;
+  --gx-sand: #A7B3A9;
+  --gx-sage: #9ACD32;
+  --gx-lime: #C6FF00;
 
-  --primary: #D4FF1E;
-  --primary-deep: #A8D40E;
-  --accent: #D4FF1E;
-  --accent-bright: #E4FF66;
-  --accent-tint: rgba(212, 255, 30, 0.16);
-  --amber-signal: #C2B89D;
+  --primary: #C6FF00;
+  --primary-deep: #9ACD32;
+  --accent: #C6FF00;
+  --accent-bright: #D6FF45;
+  --accent-tint: rgba(198, 255, 0, 0.16);
+  --amber-signal: #A7B3A9;
 
-  --g-main: #050906;
-  --g-glass: rgba(10, 16, 11, 0.80);
-  --g-glass-hover: rgba(15, 23, 16, 0.90);
-  --g-card: rgba(11, 17, 12, 0.76);
-  --g-card-hover: rgba(18, 27, 19, 0.86);
-  --g-inset: rgba(255, 255, 255, 0.045);
-  --g-control: rgba(16, 23, 17, 0.86);
+  --g-main: #07130D;
+  --g-glass: rgba(12, 28, 19, 0.78);
+  --g-glass-hover: rgba(16, 36, 25, 0.88);
+  --g-card: rgba(12, 28, 19, 0.78);
+  --g-card-hover: rgba(18, 40, 27, 0.88);
+  --g-inset: rgba(255, 255, 255, 0.05);
+  --g-control: rgba(13, 33, 22, 0.86);
 
   /* Luminous Turf & Olive Glass Accents */
   --safe-glass: rgba(40, 77, 9, 0.42);
@@ -70,14 +70,14 @@
   --danger-border: rgba(244, 63, 94, 0.56);
   --danger-glow: rgba(225, 29, 72, 0.24);
 
-  --line: rgba(251, 251, 249, 0.10);
-  --line-strong: rgba(194, 184, 157, 0.22);
-  --rim-bright: rgba(251, 251, 249, 0.34);
-  --rim-soft: rgba(194, 184, 157, 0.12);
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: rgba(255, 255, 255, 0.20);
+  --rim-bright: rgba(245, 247, 243, 0.34);
+  --rim-soft: rgba(167, 179, 169, 0.14);
 
-  --ink: #FBFBF9;
-  --ink-secondary: #DFD9C8;
-  --ink-muted: #C2B89D;
+  --ink: #F5F7F3;
+  --ink-secondary: #D4DED6;
+  --ink-muted: #A7B3A9;
 
   --teal: #909753;
   --teal-ink: #C9D482;
@@ -108,7 +108,7 @@
   --r-sm: 10px;
 
   --font-heading: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-sans: var(--font-body);
   --font-mono: var(--font-heading);
 
@@ -3265,18 +3265,18 @@ textarea[aria-invalid="true"] {
   flex-wrap: wrap;
 }
 
-/* GolfX Frosted Obsidian Card */
+/* GolfX Dark-Emerald Vision Glass Card */
 .gx-card {
   position: relative;
   overflow: hidden;
   border-radius: 20px;
   padding: 13px 14px;
-  background: rgba(11, 18, 12, 0.76);
-  backdrop-filter: blur(12px) saturate(125%);
-  -webkit-backdrop-filter: blur(12px) saturate(125%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(12, 28, 19, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.45),
+    0 8px 32px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
@@ -3646,11 +3646,12 @@ textarea[aria-invalid="true"] {
 }
 
 .gx-dock-center {
-  border-radius: 24px !important;
-  padding: 7px 14px 8px !important;
-  min-width: 340px;
-  background: rgba(11, 18, 12, 0.84) !important;
-  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 22px !important;
+  padding: 6px 12px 7px !important;
+  min-width: 0;
+  max-width: 440px;
+  background: rgba(12, 28, 19, 0.84) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 
 .gx-center-top-row {
@@ -3788,6 +3789,225 @@ textarea[aria-invalid="true"] {
 .workspace.is-map-moving .gx-profile-btn {
   backdrop-filter: blur(4px) !important;
   -webkit-backdrop-filter: blur(4px) !important;
+}
+
+/* AI Advisory Timestamp */
+.gx-advisory-ts {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--gx-lime);
+  opacity: 0.9;
+  margin-top: -3px;
+}
+
+/* Bottom-Left Camera Posture Switcher */
+.gx-cam-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gx-cam-opt {
+  border: none;
+  background: transparent;
+  color: rgba(245, 247, 243, 0.72);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.gx-cam-opt.active {
+  background: rgba(198, 255, 0, 0.20);
+  color: var(--gx-lime);
+}
+
+/* Quick Search & Settings Popovers */
+.gx-popover {
+  position: absolute;
+  top: 66px;
+  right: 16px;
+  z-index: 1180;
+  width: 288px;
+  border-radius: 20px;
+  padding: 13px 14px;
+  background: rgba(12, 28, 19, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gx-popover[hidden] {
+  display: none;
+}
+
+.gx-search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.gx-search-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gx-search-item:hover {
+  border-color: var(--gx-lime);
+  background: rgba(198, 255, 0, 0.10);
+}
+
+.gx-search-item strong {
+  font-size: 12px;
+  color: #F5F7F3;
+}
+
+.gx-search-item span {
+  font-size: 10.5px;
+  color: #A7B3A9;
+}
+
+.gx-settings-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gx-settings-row label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #A7B3A9;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.gx-settings-toggles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.gx-quick-lyr.active {
+  background: rgba(198, 255, 0, 0.18) !important;
+  border-color: rgba(198, 255, 0, 0.55) !important;
+  color: var(--gx-lime) !important;
+}
+
+/* Interactive 3D Map Distance Waypoint Pills (GolfX Pin Callouts) */
+.tf-waypoint-wrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.tf-waypoint-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gx-lime);
+  border: 2px solid #07130D;
+  box-shadow: 0 0 12px rgba(198, 255, 0, 0.85);
+  transition: transform 140ms ease;
+}
+
+.tf-waypoint-tag {
+  background: rgba(245, 247, 243, 0.94);
+  color: #07130D;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.tf-waypoint-wrap:hover .tf-waypoint-dot {
+  transform: scale(1.28);
+}
+
+.maplibregl-popup,
+.tf-waypoint-popup {
+  z-index: 25 !important;
+}
+
+.tf-waypoint-popup .maplibregl-popup-close-button {
+  color: #A7B3A9;
+  font-size: 14px;
+  padding: 2px 6px;
+}
+
+.tf-waypoint-popup .maplibregl-popup-content {
+  background: rgba(12, 28, 19, 0.92) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #F5F7F3 !important;
+  border: 1px solid rgba(198, 255, 0, 0.55);
+  border-radius: 14px !important;
+  padding: 8px 11px !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  font-size: 11px;
+}
+
+.tf-wp-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.tf-wp-badge {
+  background: var(--gx-lime);
+  color: #07130D;
+  font-weight: 800;
+  font-size: 10px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.tf-wp-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tf-wp-meta div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tf-wp-meta span {
+  color: #A7B3A9;
+}
+
+.tf-wp-meta strong {
+  color: #F5F7F3;
 }
 
 @media (max-width: 1240px) {
