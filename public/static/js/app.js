@@ -3679,18 +3679,10 @@ function bindUIEvents() {
   });
 }
 
-// Responsive default drawer posture + Boot
+// Default closed drawer posture on initial load (open only when clicking Sites or Details)
 window.addEventListener("DOMContentLoaded", async () => {
-  if (window.innerWidth <= 780) {
-    setLeftSidebarOpen(false);
-    setRightSidebarOpen(false);
-  } else if (window.innerWidth >= 1220) {
-    setLeftSidebarOpen(true);
-    setRightSidebarOpen(true);
-  } else {
-    setLeftSidebarOpen(true);
-    setRightSidebarOpen(false);
-  }
+  setLeftSidebarOpen(false);
+  setRightSidebarOpen(false);
 
   initMap();
   bindUIEvents();
