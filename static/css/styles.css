@@ -3652,11 +3652,9 @@ textarea[aria-invalid="true"] {
   display: none;
 }
 
-.maplibregl-ctrl-bottom-right {
-  bottom: 2px;
-  right: 16px;
-  opacity: 0.65;
-  pointer-events: auto;
+.maplibregl-ctrl-bottom-right,
+.maplibregl-ctrl-attrib {
+  display: none !important;
 }
 
 .workspace.right-open .maplibregl-ctrl-bottom-right {
