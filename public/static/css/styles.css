@@ -3182,7 +3182,9 @@ textarea[aria-invalid="true"] {
 }
 
 .gx-hud-right {
-  right: 18px;
+  right: 16px;
+  top: 66px;
+  bottom: auto;
   justify-content: flex-start;
 }
 
@@ -3578,7 +3580,7 @@ textarea[aria-invalid="true"] {
 
 /* Bottom 3-Zone Dock */
 .map-hud-bottom {
-  left: 254px !important;
+  left: 18px !important;
   right: 18px !important;
   bottom: 14px;
   display: flex;
