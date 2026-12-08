@@ -3623,15 +3623,21 @@ textarea[aria-invalid="true"] {
   color: #ffffff;
 }
 
-/* Bottom 3-Zone Dock */
+/* Bottom 3-Zone Dock — exact horizontal center for main pill */
 .map-hud-bottom {
   left: 18px !important;
   right: 18px !important;
   bottom: 14px;
   display: flex;
   align-items: flex-end;
-  justify-content: space-between;
+  justify-content: center;
   gap: 10px;
+}
+
+.gx-zoom-dock {
+  position: absolute;
+  right: 0;
+  bottom: 0;
 }
 
 .workspace:not(.left-collapsed) .map-hud-bottom {
