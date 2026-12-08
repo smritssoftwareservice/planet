@@ -334,56 +334,46 @@
         </div>
       </div>
 
-      <!-- Bottom Floating GolfX Dock & Flood Scenario Console -->
+      <!-- Bottom Floating Combined Dock & Flood Scenario Console -->
       <div id="map-hud-bottom" class="map-hud-bottom">
-        <!-- Bottom-Left Camera / Plot Tools Pill -->
-        <div class="gx-dock-pill gx-dock-left">
-          <div class="gx-cam-seg" role="group" aria-label="Camera angle">
-            <button id="btn-cam-3d" class="gx-cam-opt active" type="button" title="3D angled perspective">3D</button>
-            <button id="btn-cam-2d" class="gx-cam-opt" type="button" title="Top-down plan view">2D</button>
-          </div>
-          <div id="hud-site-quick-pills" class="hud-quick-sites" role="group" aria-label="Quick site switch pills">
-          </div>
-          <button id="btn-draw-parcel" class="btn btn-sm gx-cam-btn" type="button"
-            title="Click points on the satellite map to trace your exact plot boundary">
-            <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-            </svg>
-            <span>Trace</span>
-          </button>
-        </div>
-
-        <!-- Bottom-Center GolfX Orb Switcher + Surge Simulator -->
-        <div class="sim-console gx-dock-center">
+        <div class="sim-console gx-dock-center gx-dock-combined">
           <span class="liquid-glass-lens" aria-hidden="true"></span>
-          <div class="gx-center-top-row">
-            <button id="btn-prev-site" class="gx-arrow-btn" type="button" title="Previous site"
-              aria-label="Previous site">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-            </button>
-            <div class="gx-orb-side">
-              <strong id="hud-dock-elev" class="mono">—</strong>
-              <span>Elev</span>
+          <div class="gx-center-top-row gx-combined-top">
+            <div class="gx-combined-left">
+              <div class="gx-cam-seg" role="group" aria-label="Camera angle">
+                <button id="btn-cam-3d" class="gx-cam-opt active" type="button" title="3D angled perspective">3D</button>
+                <button id="btn-cam-2d" class="gx-cam-opt" type="button" title="Top-down plan view">2D</button>
+              </div>
+              <div id="hud-site-quick-pills" class="hud-quick-sites" role="group" aria-label="Quick site switch pills"></div>
             </div>
-            <button id="btn-recenter-site" class="gx-site-orb" type="button" title="Recenter map on active site"
-              aria-label="Recenter map on active site">
-              <strong id="hud-site-orb-num" class="mono">01</strong>
-              <span>Site</span>
-            </button>
-            <div class="gx-orb-side">
-              <strong id="sim-surge-readout" class="mono gx-lime-num">+1.5 m</strong>
-              <span>Surge</span>
+
+            <div class="gx-combined-mid">
+              <button id="btn-prev-site" class="gx-arrow-btn" type="button" title="Previous site" aria-label="Previous site">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <div class="gx-orb-side">
+                <strong id="hud-dock-elev" class="mono">—</strong>
+                <span>Elev</span>
+              </div>
+              <button id="btn-recenter-site" class="gx-site-orb" type="button" title="Recenter map on active site" aria-label="Recenter map on active site">
+                <strong id="hud-site-orb-num" class="mono">01</strong>
+                <span>Site</span>
+              </button>
+              <div class="gx-orb-side">
+                <strong id="sim-surge-readout" class="mono gx-lime-num">+1.5 m</strong>
+                <span>Surge</span>
+              </div>
+              <button id="btn-next-site" class="gx-arrow-btn" type="button" title="Next site" aria-label="Next site">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
             </div>
-            <button id="btn-next-site" class="gx-arrow-btn" type="button" title="Next site" aria-label="Next site">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m9 18 6-6-6-6" />
+
+            <button id="btn-draw-parcel" class="btn btn-sm gx-cam-btn" type="button" title="Click points on the satellite map to trace your exact plot boundary">
+              <svg class="icon-svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
               </svg>
+              <span>Trace</span>
             </button>
           </div>
 
