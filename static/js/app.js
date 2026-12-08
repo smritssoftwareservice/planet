@@ -180,8 +180,8 @@ function colorForAlertDot(level) {
   const l = String(level || "").toUpperCase();
   if (l === "CRITICAL") return "#E11D48";
   if (l === "WARNING") return "#D99B43";
-  if (l === "WATCH") return "#C2B89D";
-  return "#B5C468";
+  if (l === "WATCH") return "#8EB3B3";
+  return "#2CEAD9";
 }
 
 function badgeClassForTier(tier) {
@@ -600,8 +600,8 @@ function syncTerrainAndLayers() {
           paint: {
             "hillshade-exaggeration": desiredHillshadeExaggeration(),
             "hillshade-shadow-color": "#020202",
-            "hillshade-highlight-color": "#FBFBF9",
-            "hillshade-accent-color": "#284D09",
+            "hillshade-highlight-color": "#F2FAFA",
+            "hillshade-accent-color": "#0F4D4A",
           },
         },
         beforeId
@@ -671,7 +671,7 @@ function syncTerrainAndLayers() {
       type: "line",
       source: "contours-source",
       filter: ["!=", ["get", "is_major"], true],
-      paint: { "line-color": "#C2B89D", "line-width": 0.9, "line-opacity": 0.48 },
+      paint: { "line-color": "#8EB3B3", "line-width": 0.9, "line-opacity": 0.48 },
     });
   }
   if (!map.getLayer("contours-major")) {
@@ -680,7 +680,7 @@ function syncTerrainAndLayers() {
       type: "line",
       source: "contours-source",
       filter: ["==", ["get", "is_major"], true],
-      paint: { "line-color": "#FBFBF9", "line-width": 1.8, "line-opacity": 0.88 },
+      paint: { "line-color": "#F2FAFA", "line-width": 1.8, "line-opacity": 0.88 },
     });
   }
   if (!map.getLayer("contours-labels")) {
@@ -700,7 +700,7 @@ function syncTerrainAndLayers() {
         "text-optional": true,
       },
       paint: {
-        "text-color": "#FBFBF9",
+        "text-color": "#F2FAFA",
         "text-halo-color": "#020202",
         "text-halo-width": 2.2,
       },
@@ -713,7 +713,7 @@ function syncTerrainAndLayers() {
       type: "line",
       source: "buffers-source",
       paint: {
-        "line-color": ["coalesce", ["get", "color"], "#C2B89D"],
+        "line-color": ["coalesce", ["get", "color"], "#8EB3B3"],
         "line-width": ["coalesce", ["get", "weight"], 1.4],
         "line-opacity": ["coalesce", ["get", "opacity"], 0.8],
         "line-dasharray": [4, 4],
@@ -726,7 +726,7 @@ function syncTerrainAndLayers() {
       id: "parcel-fill",
       type: "fill",
       source: "parcel-source",
-      paint: { "fill-color": "#C6FF00", "fill-opacity": 0.18 },
+      paint: { "fill-color": "#00C4B4", "fill-opacity": 0.18 },
     });
   }
   if (!map.getLayer("parcel-extrusion")) {
@@ -736,7 +736,7 @@ function syncTerrainAndLayers() {
       source: "parcel-source",
       layout: { visibility: state.is3D ? "visible" : "none" },
       paint: {
-        "fill-extrusion-color": "#9ACD32",
+        "fill-extrusion-color": "#0F9D91",
         "fill-extrusion-height": 2.4,
         "fill-extrusion-base": 0,
         "fill-extrusion-opacity": 0.34,
@@ -748,7 +748,7 @@ function syncTerrainAndLayers() {
       id: "parcel-outline",
       type: "line",
       source: "parcel-source",
-      paint: { "line-color": "#C6FF00", "line-width": 2.8, "line-opacity": 0.98 },
+      paint: { "line-color": "#00C4B4", "line-width": 2.8, "line-opacity": 0.98 },
     });
   }
 
@@ -758,7 +758,7 @@ function syncTerrainAndLayers() {
       type: "line",
       source: "connector-source",
       paint: {
-        "line-color": "#FBFBF9",
+        "line-color": "#F2FAFA",
         "line-width": 2.4,
         "line-dasharray": [5, 4],
         "line-opacity": 0.92,
@@ -772,7 +772,7 @@ function syncTerrainAndLayers() {
       type: "fill",
       source: "draw-source",
       filter: ["==", ["geometry-type"], "Polygon"],
-      paint: { "fill-color": "#284D09", "fill-opacity": 0.30 },
+      paint: { "fill-color": "#0F4D4A", "fill-opacity": 0.30 },
     });
   }
   if (!map.getLayer("draw-poly-line")) {
@@ -781,7 +781,7 @@ function syncTerrainAndLayers() {
       type: "line",
       source: "draw-source",
       filter: ["!=", ["geometry-type"], "Point"],
-      paint: { "line-color": "#B5C468", "line-width": 2.4, "line-dasharray": [4, 4] },
+      paint: { "line-color": "#2CEAD9", "line-width": 2.4, "line-dasharray": [4, 4] },
     });
   }
   if (!map.getLayer("draw-pts-circle")) {
@@ -792,8 +792,8 @@ function syncTerrainAndLayers() {
       filter: ["==", ["geometry-type"], "Point"],
       paint: {
         "circle-radius": 5,
-        "circle-color": "#FBFBF9",
-        "circle-stroke-color": "#B5C468",
+        "circle-color": "#F2FAFA",
+        "circle-stroke-color": "#2CEAD9",
         "circle-stroke-width": 2.2,
       },
     });
@@ -958,14 +958,14 @@ function renderPortfolioKPIs() {
   const alertEl = document.getElementById("kpi-alert-count");
   if (alertEl) {
     alertEl.textContent = alerted > 0 ? `${alerted} Active` : "All Clear";
-    alertEl.style.color = alerted > 0 ? "#C2B89D" : "#B5C468";
+    alertEl.style.color = alerted > 0 ? "#8EB3B3" : "#2CEAD9";
   }
 
   const minHand = Math.min(...sites.map((s) => s.site_hand_m ?? 0));
   const minEl = document.getElementById("kpi-min-hand");
   if (minEl) {
     minEl.textContent = `${minHand.toFixed(2)} m`;
-    minEl.style.color = minHand < 1.5 ? "#FECDD3" : minHand < 3.0 ? "#C2B89D" : "#B5C468";
+    minEl.style.color = minHand < 1.5 ? "#FECDD3" : minHand < 3.0 ? "#8EB3B3" : "#2CEAD9";
   }
 
   renderQuickSitePills();
@@ -1402,7 +1402,7 @@ function renderDetailPanels(d) {
   const handVal = Number(d.site_hand_m ?? 0);
   if (handEl) {
     handEl.textContent = `+${handVal} m`;
-    handEl.style.color = handVal < 1.5 ? "#FECDD3" : handVal < 3.0 ? "#C2B89D" : "#B5C468";
+    handEl.style.color = handVal < 1.5 ? "#FECDD3" : handVal < 3.0 ? "#8EB3B3" : "#2CEAD9";
   }
 
   const cur = d.telemetry?.current || {};
@@ -1431,7 +1431,7 @@ function renderDetailPanels(d) {
   if (ringArc) {
     const circ = 94.25;
     ringArc.style.strokeDashoffset = (circ - (riskScore / 100) * circ).toFixed(2);
-    ringArc.style.stroke = riskScore >= 60 ? "#E11D48" : riskScore >= 32 ? "#A7B3A9" : "#C6FF00";
+    ringArc.style.stroke = riskScore >= 60 ? "#E11D48" : riskScore >= 32 ? "#8EB3B3" : "#00C4B4";
   }
   if (ringNum) ringNum.textContent = String(Math.round(riskScore));
 
@@ -1554,7 +1554,7 @@ function renderDetailPanels(d) {
           <div class="wb-sub">${escapeHtml(w.kind || "Water")}${escapeHtml(areaTxt)} · ${escapeHtml(w.direction || "")}</div>
         </td>
         <td class="mono">${w.distance_from_center_m ?? "—"}m / ${w.distance_from_parcel_m ?? "—"}m</td>
-        <td class="mono" style="color:${(w.site_freeboard_m ?? 1) < 2.0 ? "#C2B89D" : "#B5C468"};">${fbTxt}</td>
+        <td class="mono" style="color:${(w.site_freeboard_m ?? 1) < 2.0 ? "#8EB3B3" : "#2CEAD9"};">${fbTxt}</td>
       `;
       const inspectRow = async () => {
         tbody.querySelectorAll("tr").forEach((r) => r.classList.remove("is-selected"));
@@ -1640,7 +1640,7 @@ function renderScenarioTable(d) {
     }
     tr.innerHTML = `
       <td><strong>${escapeHtml(sc.label)}</strong></td>
-      <td class="mono" style="color:${(sc.site_depth_m || 0) > 0 ? "#fecdd3" : "#B5C468"};">${sc.site_depth_m ?? 0} m</td>
+      <td class="mono" style="color:${(sc.site_depth_m || 0) > 0 ? "#fecdd3" : "#2CEAD9"};">${sc.site_depth_m ?? 0} m</td>
       <td class="mono">${sc.parcel_pct_inundated ?? 0}%</td>
       <td class="mono">${sc.pct_inundated_500m ?? 0}%</td>
     `;
@@ -1729,8 +1729,8 @@ function renderCrossSectionChart(cs, targetPt) {
         {
           label: "Ground Elevation (m ASL)",
           data: terrainElev,
-          borderColor: "#909753",
-          backgroundColor: "rgba(40, 77, 9, 0.34)",
+          borderColor: "#00A89A",
+          backgroundColor: "rgba(15, 77, 74, 0.34)",
           fill: true,
           borderWidth: 2.2,
           pointRadius: 0,
@@ -1739,7 +1739,7 @@ function renderCrossSectionChart(cs, targetPt) {
         {
           label: `Flood Level (+${state.surgeM.toFixed(1)}m rise)`,
           data: floodSurface,
-          borderColor: "#C2B89D",
+          borderColor: "#8EB3B3",
           backgroundColor: "rgba(56, 189, 248, 0.16)",
           fill: "start",
           borderDash: [5, 4],
@@ -1754,18 +1754,18 @@ function renderCrossSectionChart(cs, targetPt) {
       maintainAspectRatio: false,
       animation: false,
       plugins: {
-        legend: { labels: { color: "#FBFBF9", font: { size: 11 } } },
+        legend: { labels: { color: "#F2FAFA", font: { size: 11 } } },
       },
       scales: {
         x: {
-          title: { display: true, text: "Distance from Site Center", color: "#C2B89D", font: { size: 10.5 } },
-          ticks: { color: "#C2B89D", maxTicksLimit: 6, font: { size: 10.5 } },
-          grid: { color: "rgba(194, 184, 157, 0.08)" },
+          title: { display: true, text: "Distance from Site Center", color: "#8EB3B3", font: { size: 10.5 } },
+          ticks: { color: "#8EB3B3", maxTicksLimit: 6, font: { size: 10.5 } },
+          grid: { color: "rgba(142, 179, 179, 0.08)" },
         },
         y: {
-          title: { display: true, text: "m ASL", color: "#C2B89D", font: { size: 10.5 } },
-          ticks: { color: "#C2B89D", font: { size: 10.5 } },
-          grid: { color: "rgba(194, 184, 157, 0.10)" },
+          title: { display: true, text: "m ASL", color: "#8EB3B3", font: { size: 10.5 } },
+          ticks: { color: "#8EB3B3", font: { size: 10.5 } },
+          grid: { color: "rgba(142, 179, 179, 0.10)" },
         },
       },
     },
@@ -1828,9 +1828,9 @@ function drawCanvasFallbackWeather(tel) {
       const plotW = Math.max(10, w - padL - padR);
       const plotH = Math.max(10, h - padT - padB);
 
-      ctx.strokeStyle = "rgba(194, 184, 157, 0.08)";
+      ctx.strokeStyle = "rgba(142, 179, 179, 0.08)";
       ctx.lineWidth = 1;
-      ctx.fillStyle = "#C2B89D";
+      ctx.fillStyle = "#8EB3B3";
       ctx.font = "10px sans-serif";
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
@@ -1856,7 +1856,7 @@ function drawCanvasFallbackWeather(tel) {
         const x = padL + i * barSpacing + (barSpacing - barW) / 2;
         const y = padT + plotH - barH;
 
-        ctx.fillStyle = i < 3 ? "rgba(194, 184, 157, 0.55)" : "rgba(144, 151, 83, 0.90)";
+        ctx.fillStyle = i < 3 ? "rgba(142, 179, 179, 0.55)" : "rgba(0, 196, 180, 0.90)";
         ctx.beginPath();
         if (ctx.roundRect) {
           ctx.roundRect(x, y, barW, barH, [4, 4, 0, 0]);
@@ -1865,7 +1865,7 @@ function drawCanvasFallbackWeather(tel) {
         }
         ctx.fill();
 
-        ctx.fillStyle = "#C2B89D";
+        ctx.fillStyle = "#8EB3B3";
         ctx.font = "9.5px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
@@ -1938,29 +1938,29 @@ function drawCanvasFallbackWeather(tel) {
         ctx.lineTo(points[points.length - 1].x, padT + plotH);
         ctx.closePath();
         const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-        grad.addColorStop(0, "rgba(144, 151, 83, 0.42)");
-        grad.addColorStop(1, "rgba(40, 77, 9, 0.04)");
+        grad.addColorStop(0, "rgba(0, 196, 180, 0.42)");
+        grad.addColorStop(1, "rgba(15, 77, 74, 0.04)");
         ctx.fillStyle = grad;
         ctx.fill();
 
         ctx.beginPath();
         ctx.moveTo(points[0].x, points[0].y);
         points.forEach((pt) => ctx.lineTo(pt.x, pt.y));
-        ctx.strokeStyle = "#909753";
+        ctx.strokeStyle = "#00A89A";
         ctx.lineWidth = 2;
         ctx.stroke();
 
         points.forEach((pt) => {
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
-          ctx.fillStyle = "#B5C468";
+          ctx.fillStyle = "#2CEAD9";
           ctx.fill();
         });
       }
 
       dischargeSeries.forEach((d, i) => {
         if (i % 2 === 0 || i === dischargeSeries.length - 1) {
-          ctx.fillStyle = "#C2B89D";
+          ctx.fillStyle = "#8EB3B3";
           ctx.font = "9.5px sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "top";
@@ -2033,8 +2033,8 @@ function renderWeatherCharts(tel) {
           {
             label: "Past 3d Observed (mm)",
             data: dailySeries.map((d, idx) => (idx < 3 ? Number(d?.precip_mm ?? 0) : null)),
-            backgroundColor: "rgba(194, 184, 157, 0.48)",
-            borderColor: "#C2B89D",
+            backgroundColor: "rgba(142, 179, 179, 0.48)",
+            borderColor: "#8EB3B3",
             borderWidth: 1.5,
             borderRadius: 4,
             stack: "rain",
@@ -2042,8 +2042,8 @@ function renderWeatherCharts(tel) {
           {
             label: "7d Forecast (mm)",
             data: dailySeries.map((d, idx) => (idx >= 3 ? Number(d?.precip_mm ?? 0) : null)),
-            backgroundColor: "rgba(144, 151, 83, 0.88)",
-            borderColor: "#B5C468",
+            backgroundColor: "rgba(0, 196, 180, 0.88)",
+            borderColor: "#2CEAD9",
             borderWidth: 0,
             borderRadius: 4,
             stack: "rain",
@@ -2055,7 +2055,7 @@ function renderWeatherCharts(tel) {
         maintainAspectRatio: false,
         animation: false,
         plugins: {
-          legend: { labels: { color: "#FBFBF9", font: { size: 11 } } },
+          legend: { labels: { color: "#F2FAFA", font: { size: 11 } } },
           tooltip: {
             callbacks: {
               label: (ctx) => `${ctx.dataset.label}: ${ctx.raw ?? 0} mm`,
@@ -2065,14 +2065,14 @@ function renderWeatherCharts(tel) {
         scales: {
           x: {
             stacked: true,
-            ticks: { color: "#C2B89D", font: { size: 10.5 } },
+            ticks: { color: "#8EB3B3", font: { size: 10.5 } },
             grid: { display: false },
           },
           y: {
             stacked: true,
-            title: { display: true, text: "mm / day", color: "#C2B89D", font: { size: 10.5 } },
-            ticks: { color: "#C2B89D", font: { size: 10.5 } },
-            grid: { color: "rgba(194, 184, 157, 0.08)" },
+            title: { display: true, text: "mm / day", color: "#8EB3B3", font: { size: 10.5 } },
+            ticks: { color: "#8EB3B3", font: { size: 10.5 } },
+            grid: { color: "rgba(142, 179, 179, 0.08)" },
           },
         },
       },
@@ -2105,12 +2105,12 @@ function renderWeatherCharts(tel) {
           {
             label: "River Discharge (m³/s)",
             data: dischargeSeries.map((d) => Number(d?.discharge_m3s ?? 0)),
-            borderColor: "#909753",
-            backgroundColor: "rgba(40, 77, 9, 0.34)",
+            borderColor: "#00A89A",
+            backgroundColor: "rgba(15, 77, 74, 0.34)",
             fill: true,
             borderWidth: 2.2,
             pointRadius: 2.5,
-            pointBackgroundColor: "#B5C468",
+            pointBackgroundColor: "#2CEAD9",
             tension: 0.3,
           },
         ],
@@ -2120,7 +2120,7 @@ function renderWeatherCharts(tel) {
         maintainAspectRatio: false,
         animation: false,
         plugins: {
-          legend: { labels: { color: "#FBFBF9", font: { size: 11 } } },
+          legend: { labels: { color: "#F2FAFA", font: { size: 11 } } },
           tooltip: {
             callbacks: {
               label: (ctx) => `Discharge: ${ctx.raw ?? 0} m³/s`,
@@ -2129,13 +2129,13 @@ function renderWeatherCharts(tel) {
         },
         scales: {
           x: {
-            ticks: { color: "#C2B89D", maxTicksLimit: 7, font: { size: 10.5 } },
+            ticks: { color: "#8EB3B3", maxTicksLimit: 7, font: { size: 10.5 } },
             grid: { display: false },
           },
           y: {
-            title: { display: true, text: "m³/s", color: "#C2B89D", font: { size: 10.5 } },
-            ticks: { color: "#C2B89D", font: { size: 10.5 } },
-            grid: { color: "rgba(194, 184, 157, 0.08)" },
+            title: { display: true, text: "m³/s", color: "#8EB3B3", font: { size: 10.5 } },
+            ticks: { color: "#8EB3B3", font: { size: 10.5 } },
+            grid: { color: "rgba(142, 179, 179, 0.08)" },
           },
         },
       },
@@ -2395,7 +2395,7 @@ function renderTelemetryTab(tel) {
   const risk = tel.risk || { score: 0, alert_level: "NORMAL", thresholds: {} };
   if (scoreEl) {
     scoreEl.textContent = `${risk.score ?? 0} / 100 (${risk.alert_level || "NORMAL"})`;
-    scoreEl.style.color = (risk.score ?? 0) >= 55 ? "#FECDD3" : (risk.score ?? 0) >= 32 ? "#C2B89D" : "#B5C468";
+    scoreEl.style.color = (risk.score ?? 0) >= 55 ? "#FECDD3" : (risk.score ?? 0) >= 32 ? "#8EB3B3" : "#2CEAD9";
   }
 
   const cur = tel.current || {};
@@ -2426,7 +2426,7 @@ function renderTelemetryTab(tel) {
   if (ringArc) {
     const circ = 94.25;
     ringArc.style.strokeDashoffset = (circ - (rVal / 100) * circ).toFixed(2);
-    ringArc.style.stroke = rVal >= 60 ? "#E11D48" : rVal >= 32 ? "#C2B89D" : "#B5C468";
+    ringArc.style.stroke = rVal >= 60 ? "#E11D48" : rVal >= 32 ? "#8EB3B3" : "#2CEAD9";
   }
   if (ringNum) ringNum.textContent = String(Math.round(rVal));
   const hudBadge = document.getElementById("hud-alert-badge");
@@ -2540,27 +2540,27 @@ function generateMapSheetFallbackSvg(siteId, siteName) {
         <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(194,184,157,0.10)" stroke-width="1"/>
       </pattern>
       <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#0C1009"/>
+        <stop offset="0%" stop-color="#091D1F"/>
         <stop offset="100%" stop-color="#020202"/>
       </linearGradient>
     </defs>
     <rect width="800" height="500" fill="url(#bg)"/>
     <rect width="800" height="500" fill="url(#grid)"/>
-    <path d="M 50 420 Q 250 200 450 350 T 750 280" fill="none" stroke="#C2B89D" stroke-width="2.4" opacity="0.85"/>
-    <path d="M 50 360 Q 240 160 480 300 T 750 220" fill="none" stroke="#C2B89D" stroke-width="1.4" opacity="0.55"/>
-    <path d="M 50 300 Q 230 120 500 250 T 750 160" fill="none" stroke="#565437" stroke-width="1.2" opacity="0.65"/>
-    <path d="M 50 240 Q 220 80 520 200 T 750 100" fill="none" stroke="#565437" stroke-width="1.0" opacity="0.45"/>
+    <path d="M 50 420 Q 250 200 450 350 T 750 280" fill="none" stroke="#8EB3B3" stroke-width="2.4" opacity="0.85"/>
+    <path d="M 50 360 Q 240 160 480 300 T 750 220" fill="none" stroke="#8EB3B3" stroke-width="1.4" opacity="0.55"/>
+    <path d="M 50 300 Q 230 120 500 250 T 750 160" fill="none" stroke="#1F484B" stroke-width="1.2" opacity="0.65"/>
+    <path d="M 50 240 Q 220 80 520 200 T 750 100" fill="none" stroke="#1F484B" stroke-width="1.0" opacity="0.45"/>
     <path d="M 420 380 Q 520 320 620 360 T 720 440 L 400 450 Z" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="2"/>
-    <polygon points="340,240 460,220 480,310 350,330" fill="rgba(40,77,9,0.42)" stroke="#B5C468" stroke-width="2.5" stroke-dasharray="6,3"/>
+    <polygon points="340,240 460,220 480,310 350,330" fill="rgba(40,77,9,0.42)" stroke="#2CEAD9" stroke-width="2.5" stroke-dasharray="6,3"/>
     <g transform="translate(740, 50)">
-      <polygon points="0,-22 -7,8 0,3 7,8" fill="#FBFBF9"/>
-      <polygon points="0,-22 0,3 -7,8" fill="#909753"/>
-      <text x="0" y="20" fill="#C2B89D" font-family="sans-serif" font-size="11" text-anchor="middle" font-weight="bold">N</text>
+      <polygon points="0,-22 -7,8 0,3 7,8" fill="#F2FAFA"/>
+      <polygon points="0,-22 0,3 -7,8" fill="#00A89A"/>
+      <text x="0" y="20" fill="#8EB3B3" font-family="sans-serif" font-size="11" text-anchor="middle" font-weight="bold">N</text>
     </g>
     <rect x="24" y="24" width="380" height="66" rx="10" fill="rgba(2,2,2,0.88)" stroke="rgba(144,151,83,0.45)"/>
     <text x="40" y="48" fill="#00B0A4" font-family="sans-serif" font-size="12" font-weight="bold" letter-spacing="1">PLANETINSIGHTS · 240 DPI PRINT SHEET</text>
-    <text x="40" y="72" fill="#FBFBF9" font-family="sans-serif" font-size="15" font-weight="bold">${safeName} (${siteId.toUpperCase()})</text>
-    <text x="40" y="470" fill="#C2B89D" font-family="monospace" font-size="11">DATUM: WGS84 / UTM 43N · SRTM + COPERNICUS DEM · 100-YR FLOOD DELINEATION</text>
+    <text x="40" y="72" fill="#F2FAFA" font-family="sans-serif" font-size="15" font-weight="bold">${safeName} (${siteId.toUpperCase()})</text>
+    <text x="40" y="470" fill="#8EB3B3" font-family="monospace" font-size="11">DATUM: WGS84 / UTM 43N · SRTM + COPERNICUS DEM · 100-YR FLOOD DELINEATION</text>
   </svg>`;
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
@@ -2755,14 +2755,14 @@ async function loadFloodLayer(siteId) {
   const depthEl = document.getElementById("sim-site-depth");
   if (depthEl) {
     animateNumber(depthEl, m.site_depth_m, " m", 2);
-    depthEl.style.color = m.site_depth_m > 0 ? "#fecdd3" : "#B5C468";
+    depthEl.style.color = m.site_depth_m > 0 ? "#fecdd3" : "#2CEAD9";
   }
 
   const plotPct = m.parcel_stats.pct_inundated_at_surge;
   const plotEl = document.getElementById("sim-parcel-pct");
   if (plotEl) {
     animateNumber(plotEl, plotPct, "%", 1);
-    plotEl.style.color = plotPct > 15 ? "#fecdd3" : plotPct > 0 ? "#C2B89D" : "#B5C468";
+    plotEl.style.color = plotPct > 15 ? "#fecdd3" : plotPct > 0 ? "#8EB3B3" : "#2CEAD9";
   }
 
   const sim500El = document.getElementById("sim-500m-pct");
@@ -2789,13 +2789,13 @@ function renderBuffersAndParcel(d) {
   const detail = d || state.activeDetail || state.sites.find((s) => s.id === state.activeSiteId);
   const bufferFeats = [];
   if (detail && Number.isFinite(detail.lat) && Number.isFinite(detail.lon)) {
-    bufferFeats.push(circleGeoJsonFeature(detail.lat, detail.lon, 250, { color: "#FBFBF9", weight: 1.1, opacity: 0.65 }));
-    bufferFeats.push(circleGeoJsonFeature(detail.lat, detail.lon, 500, { color: "#C2B89D", weight: 1.0, opacity: 0.55 }));
+    bufferFeats.push(circleGeoJsonFeature(detail.lat, detail.lon, 250, { color: "#F2FAFA", weight: 1.1, opacity: 0.65 }));
+    bufferFeats.push(circleGeoJsonFeature(detail.lat, detail.lon, 500, { color: "#8EB3B3", weight: 1.0, opacity: 0.55 }));
 
     const nw = detail.proximity?.nearest_major_lake || detail.proximity?.nearest_waterbody;
     if (nw && nw.closest_point && Number.isFinite(nw.closest_point.lat) && Number.isFinite(nw.closest_point.lon)) {
       bufferFeats.push(circleGeoJsonFeature(nw.closest_point.lat, nw.closest_point.lon, 30, { color: "#f43f5e", weight: 1.6, opacity: 0.88 }));
-      bufferFeats.push(circleGeoJsonFeature(nw.closest_point.lat, nw.closest_point.lon, 75, { color: "#C2B89D", weight: 1.5, opacity: 0.85 }));
+      bufferFeats.push(circleGeoJsonFeature(nw.closest_point.lat, nw.closest_point.lon, 75, { color: "#8EB3B3", weight: 1.5, opacity: 0.85 }));
     }
 
     const nd = detail.proximity?.nearest_drain;
@@ -2853,8 +2853,8 @@ function syncRasterOverlay(d) {
 
 function syncSurgeColorMotion(surgeM) {
   const pct = Math.max(0, Math.min(100, (surgeM / 5.0) * 100));
-  let tint = "#909753";
-  let bg = "rgba(144, 151, 83, 0.22)";
+  let tint = "#00A89A";
+  let bg = "rgba(0, 196, 180, 0.22)";
   if (surgeM > 3.0) {
     tint = "#E11D48";
     bg = "rgba(225, 29, 72, 0.24)";
@@ -2862,10 +2862,10 @@ function syncSurgeColorMotion(surgeM) {
     tint = "#D99B43";
     bg = "rgba(217, 155, 67, 0.22)";
   } else if (surgeM > 0.9) {
-    tint = "#C2B89D";
-    bg = "rgba(194, 184, 157, 0.22)";
+    tint = "#8EB3B3";
+    bg = "rgba(142, 179, 179, 0.22)";
   } else if (surgeM > 0) {
-    tint = "#B5C468";
+    tint = "#2CEAD9";
     bg = "rgba(181, 196, 104, 0.22)";
   }
   const target = document.querySelector(".sim-console") || document.documentElement;
@@ -2912,13 +2912,13 @@ function updateInstantFloodMetrics(surgeM) {
   const depthEl = document.getElementById("sim-site-depth");
   if (depthEl) {
     depthEl.textContent = `${siteDepth.toFixed(2)} m`;
-    depthEl.style.color = siteDepth > 0 ? "#fecdd3" : "#B5C468";
+    depthEl.style.color = siteDepth > 0 ? "#fecdd3" : "#2CEAD9";
   }
 
   const plotEl = document.getElementById("sim-parcel-pct");
   if (plotEl) {
     plotEl.textContent = `${parcelPct.toFixed(1)}%`;
-    plotEl.style.color = parcelPct > 15 ? "#fecdd3" : parcelPct > 0 ? "#C2B89D" : "#B5C468";
+    plotEl.style.color = parcelPct > 15 ? "#fecdd3" : parcelPct > 0 ? "#8EB3B3" : "#2CEAD9";
   }
 
   const sim500El = document.getElementById("sim-500m-pct");
@@ -2928,12 +2928,12 @@ function updateInstantFloodMetrics(surgeM) {
   const dMirror = document.getElementById("sim-site-depth-mirror");
   if (dMirror) {
     dMirror.textContent = `${siteDepth.toFixed(2)} m`;
-    dMirror.style.color = siteDepth > 0 ? "#fecdd3" : "#D4FF1E";
+    dMirror.style.color = siteDepth > 0 ? "#fecdd3" : "#00C4B4";
   }
   const pMirror = document.getElementById("sim-parcel-pct-mirror");
   if (pMirror) {
     pMirror.textContent = `${parcelPct.toFixed(1)}%`;
-    pMirror.style.color = parcelPct > 15 ? "#fecdd3" : parcelPct > 0 ? "#fde68a" : "#D4FF1E";
+    pMirror.style.color = parcelPct > 15 ? "#fecdd3" : parcelPct > 0 ? "#7FECE1" : "#00C4B4";
   }
   const sMirror = document.getElementById("sim-500m-pct-mirror");
   if (sMirror) sMirror.textContent = `${pct500m.toFixed(1)}%`;
@@ -3671,7 +3671,7 @@ function bindUIEvents() {
             (s) => `<button type="button" class="gx-search-item" data-sid="${escapeHtml(s.id)}"><strong>${escapeHtml(s.code)} · ${escapeHtml(s.short_name || s.name)}</strong><span>${escapeHtml(s.corridor || "")} · Elev ${s.site_elev_m ?? 0} m</span></button>`
           )
           .join("")
-      : `<div style="font-size:11px;color:#A7B3A9;padding:6px 2px;">No matching sites.</div>`;
+      : `<div style="font-size:11px;color:#8EB3B3;padding:6px 2px;">No matching sites.</div>`;
     searchRes.querySelectorAll(".gx-search-item").forEach((b) => {
       b.addEventListener("click", () => {
         selectSite(b.dataset.sid, true);
