@@ -3647,10 +3647,11 @@ textarea[aria-invalid="true"] {
 }
 
 .gx-dock-center {
-  border-radius: 17px !important;
+  border-radius: 16px !important;
   padding: 5px 10px 6px !important;
   min-width: 0;
-  max-width: 470px;
+  width: fit-content;
+  max-width: min(510px, calc(100vw - 90px));
   margin: 0 auto;
   background: rgba(15, 34, 36, 0.86) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
@@ -3660,8 +3661,9 @@ textarea[aria-invalid="true"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   margin-bottom: 4px;
+  flex-wrap: nowrap;
 }
 
 .gx-combined-left {
