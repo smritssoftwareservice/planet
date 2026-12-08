@@ -3165,13 +3165,13 @@ textarea[aria-invalid="true"] {
 /* Floating Left & Right GolfX Telemetry Columns */
 .gx-hud-col {
   position: absolute;
-  top: 72px;
+  top: 70px;
   bottom: 18px;
-  width: 266px;
+  width: 224px;
   z-index: 880;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   pointer-events: none;
   transition: transform 280ms var(--ease-enter), opacity 220ms var(--ease-enter);
 }
@@ -3244,10 +3244,10 @@ textarea[aria-invalid="true"] {
 
 .gx-hero-title {
   margin: 0;
-  font-size: 26px;
+  font-size: 21px;
   font-weight: 500;
   line-height: 1.12;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   color: #ffffff;
   text-shadow: 0 2px 16px rgba(0, 0, 0, 0.72);
   display: -webkit-box;
@@ -3265,36 +3265,36 @@ textarea[aria-invalid="true"] {
   flex-wrap: wrap;
 }
 
-/* GolfX Dark-Emerald Vision Glass Card */
+/* PLANETINSIGHTS Compact Glass Card */
 .gx-card {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
-  padding: 13px 14px;
+  border-radius: 15px;
+  padding: 10px 11px;
   background: rgba(15, 34, 36, 0.78);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.28),
+    0 8px 28px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
 }
 
 .gx-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .gx-card-title {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
+  gap: 6px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #ffffff;
   letter-spacing: -0.01em;
@@ -3322,59 +3322,59 @@ textarea[aria-invalid="true"] {
 
 .gx-sub-pill {
   align-self: flex-start;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
   color: var(--gx-lime);
   background: rgba(0, 196, 180, 0.10);
   border: 1px solid rgba(0, 196, 180, 0.25);
   border-radius: 999px;
-  padding: 3px 9px;
+  padding: 2px 7px;
 }
 
 .gx-big-metric-row {
   display: flex;
   align-items: baseline;
-  gap: 7px;
-  margin-top: 2px;
+  gap: 5px;
+  margin-top: 1px;
 }
 
 .gx-big-metric {
-  font-size: 29px;
-  font-weight: 400;
-  letter-spacing: -0.03em;
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
   line-height: 1;
   color: #ffffff;
 }
 
 .gx-big-unit {
-  font-size: 12px;
+  font-size: 10.5px;
   color: rgba(255, 255, 255, 0.65);
 }
 
 .gx-mini-tile-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 5px;
 }
 
 .gx-mini-tile {
-  border-radius: 13px;
-  padding: 9px 10px;
+  border-radius: 10px;
+  padding: 6px 8px;
   background: rgba(255, 255, 255, 0.045);
   border: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .gx-mini-tile strong {
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   color: #ffffff;
 }
 
 .gx-mini-tile span {
-  font-size: 10px;
+  font-size: 9px;
   color: rgba(255, 255, 255, 0.56);
 }
 
@@ -3576,9 +3576,9 @@ textarea[aria-invalid="true"] {
   color: #ffffff;
 }
 
-/* Bottom 3-Zone GolfX Dock */
+/* Bottom 3-Zone Dock */
 .map-hud-bottom {
-  left: 296px !important;
+  left: 254px !important;
   right: 18px !important;
   bottom: 14px;
   display: flex;
