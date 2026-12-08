@@ -139,6 +139,7 @@ html, body {
   margin: 0;
   padding: 0;
   height: 100%;
+  color-scheme: dark;
   background: var(--g-main);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -2162,7 +2163,7 @@ textarea,
   color: var(--ink-secondary);
 }
 
-.input, select, textarea {
+.input, select, .select, textarea {
   background: var(--g-inset);
   border: 1px solid var(--line-strong);
   color: var(--ink);
@@ -2173,7 +2174,24 @@ textarea,
   transition: border-color var(--t-micro) var(--ease-enter);
 }
 
-.input:focus, select:focus, textarea:focus {
+select, .select {
+  color-scheme: dark;
+  background-color: #0d2224;
+  color: #f2fafa;
+  cursor: pointer;
+}
+
+select option, select optgroup, .select option {
+  background-color: #0d2224;
+  color: #f2fafa;
+}
+
+select option:checked, select option:hover, .select option:checked, .select option:hover {
+  background-color: #00c4b4;
+  color: #041617;
+}
+
+.input:focus, select:focus, .select:focus, textarea:focus {
   border-color: var(--accent);
 }
 
