@@ -3579,7 +3579,7 @@ textarea[aria-invalid="true"] {
 /* Bottom 3-Zone GolfX Dock */
 .map-hud-bottom {
   left: 296px !important;
-  right: 296px !important;
+  right: 18px !important;
   bottom: 14px;
   display: flex;
   align-items: flex-end;
@@ -4047,7 +4047,7 @@ textarea[aria-invalid="true"] {
   }
   .map-hud-bottom {
     left: 264px !important;
-    right: 264px !important;
+    right: 16px !important;
   }
 }
 
