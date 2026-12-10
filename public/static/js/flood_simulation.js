@@ -87,43 +87,53 @@
       }
     }
 
-    ensureCanvasLayers(waterDataUrl, emptyParticleFc, bounds) {
-      if (!this.map || !bounds) return;
-      const [w, s, e, n] = bounds;
-      const coords = [
-        [w, n],
-        [e, n],
-        [e, s],
-        [w, s],
-      ];
+    ensureCanvasLayers(initialWaterFc, emptyParticleFc) {
+      if (!this.map) return;
       const beforeId = this.map.getLayer("sim-buildings-3d")
         ? "sim-buildings-3d"
         : this.map.getLayer("water-line")
           ? "water-line"
           : undefined;
 
-      if (!this.map.getSource("sim-water-image")) {
-        this.map.addSource("sim-water-image", {
-          type: "image",
-          url: waterDataUrl,
-          coordinates: coords,
+      if (!this.map.getSource("sim-water-source")) {
+        this.map.addSource("sim-water-source", {
+          type: "geojson",
+          data: initialWaterFc,
         });
-        this.addedSources.add("sim-water-image");
+        this.addedSources.add("sim-water-source");
       } else {
-        const src = this.map.getSource("sim-water-image");
-        if (src && src.updateImage) src.updateImage({ url: waterDataUrl, coordinates: coords });
+        this.map.getSource("sim-water-source").setData(initialWaterFc);
       }
 
       if (!this.map.getLayer("sim-water-layer")) {
         this.map.addLayer(
           {
             id: "sim-water-layer",
-            type: "raster",
-            source: "sim-water-image",
+            type: "heatmap",
+            source: "sim-water-source",
             paint: {
-              "raster-opacity": 0.90,
-              "raster-resampling": "linear",
-              "raster-fade-duration": 0,
+              "heatmap-weight": ["get", "w"],
+              "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 12, 0.9, 15, 1.2, 17, 1.45],
+              "heatmap-radius": [
+                "interpolate",
+                ["exponential", 2],
+                ["zoom"],
+                12, 8,
+                14, 22,
+                16, 54,
+                17, 92,
+              ],
+              "heatmap-opacity": 0.88,
+              "heatmap-color": [
+                "interpolate",
+                ["linear"],
+                ["heatmap-density"],
+                0.0, "rgba(0, 0, 0, 0)",
+                0.14, "rgba(56, 198, 255, 0.46)",
+                0.42, "rgba(24, 114, 255, 0.76)",
+                0.78, "rgba(0, 58, 205, 0.88)",
+                1.0, "rgba(0, 38, 165, 0.94)",
+              ],
             },
           },
           beforeId
@@ -150,7 +160,7 @@
             layout: { "line-cap": "round", "line-join": "round" },
             paint: {
               "line-color": ["get", "color"],
-              "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.4, 15, 2.4, 17, 3.6],
+              "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 15, 2.5, 17, 3.8],
               "line-opacity": ["get", "alpha"],
             },
           },
@@ -160,20 +170,34 @@
       }
     }
 
-    updateWaterImage(waterDataUrl, bounds) {
-      if (!this.map || !bounds) return;
-      const src = this.map.getSource("sim-water-image");
-      if (!src || !src.updateImage) return;
-      const [w, s, e, n] = bounds;
-      src.updateImage({
-        url: waterDataUrl,
-        coordinates: [
-          [w, n],
-          [e, n],
-          [e, s],
-          [w, s],
-        ],
-      });
+    updateWaterGeoJSON(fc, vizMode) {
+      if (!this.map) return;
+      const src = this.map.getSource("sim-water-source");
+      if (src) src.setData(fc);
+      if (this.map.getLayer("sim-water-layer")) {
+        if (vizMode === "flow_speed") {
+          this.map.setPaintProperty("sim-water-layer", "heatmap-color", [
+            "interpolate",
+            ["linear"],
+            ["heatmap-density"],
+            0.0, "rgba(0, 0, 0, 0)",
+            0.15, "rgba(16, 210, 255, 0.48)",
+            0.5, "rgba(255, 183, 3, 0.78)",
+            0.9, "rgba(255, 77, 109, 0.90)",
+          ]);
+        } else {
+          this.map.setPaintProperty("sim-water-layer", "heatmap-color", [
+            "interpolate",
+            ["linear"],
+            ["heatmap-density"],
+            0.0, "rgba(0, 0, 0, 0)",
+            0.14, "rgba(56, 198, 255, 0.46)",
+            0.42, "rgba(24, 114, 255, 0.76)",
+            0.78, "rgba(0, 58, 205, 0.88)",
+            1.0, "rgba(0, 38, 165, 0.94)",
+          ]);
+        }
+      }
     }
 
     updateParticlesGeoJSON(fc) {
@@ -436,100 +460,43 @@
       return series;
     }
 
-    renderFrame(phaseSec, vizMode, layersState) {
-      if (!this.grid) return;
-      const g = this.grid;
-      const N = g.grid_size;
-      const data = this.imgData.data;
-
+    buildWaterGeoJSON(vizMode, layersState) {
+      if (!this.grid) return { type: "FeatureCollection", features: [] };
       const showFlood =
         layersState.floodExtent ||
         layersState.waterDepth ||
         layersState.flowVelocity ||
         layersState.flowPaths;
-      const elevSpan = Math.max(1.0, g.elev_max_m - g.elev_min_m);
+      if (!showFlood) return { type: "FeatureCollection", features: [] };
 
-      for (let y = 0; y < N; y++) {
-        for (let x = 0; x < N; x++) {
+      const g = this.grid;
+      const N = g.grid_size;
+      const [w, s, e, n] = g.bounds;
+      const dx = (e - w) / (N - 1);
+      const dy = (n - s) / (N - 1);
+      const features = [];
+
+      for (let y = 0; y < N; y += 2) {
+        const lat = n - y * dy;
+        for (let x = 0; x < N; x += 2) {
           const i = y * N + x;
-          const p = i * 4;
-
-          let r = 0,
-            gr = 0,
-            b = 0,
-            a = 0;
-
-          if (layersState.terrainElevation) {
-            const en = clamp((g.elev[i] - g.elev_min_m) / elevSpan, 0, 1);
-            r = Math.round(lerp(18, 220, en));
-            gr = Math.round(lerp(95, 185, en));
-            b = Math.round(lerp(110, 75, en));
-            a = 110;
-          } else if (layersState.terrainSlope) {
-            const sn = clamp(g.slope[i] / 18.0, 0, 1);
-            r = Math.round(lerp(20, 255, sn));
-            gr = Math.round(lerp(170, 68, sn));
-            b = Math.round(lerp(130, 82, sn));
-            a = 115;
-          } else if (layersState.lowElevationZones && g.hand[i] < 1.8) {
-            const ln = 1.0 - g.hand[i] / 1.8;
-            r = 255;
-            gr = 158;
-            b = 44;
-            a = Math.round(50 + ln * 90);
-          }
-
           const d = vizMode === "max_depth" ? this.maxDepth[i] : this.currentDepth[i];
-          if (showFlood && d > 0.05) {
-            const dn = clamp(d / 3.0, 0, 1);
-            const wave =
-              Math.sin(x * 0.42 + phaseSec * 2.8 + g.vx[i] * 2.5) *
-              Math.cos(y * 0.38 - phaseSec * 2.2 + g.vy[i] * 2.5);
-            const shimmer = clamp(wave * 0.5 + 0.5, 0, 1);
-
-            if (vizMode === "flow_speed" || (layersState.flowVelocity && !layersState.waterDepth)) {
-              const sp = clamp(this.currentSpeed[i] / 2.2, 0, 1);
-              r = Math.round(lerp(16, 255, sp));
-              gr = Math.round(lerp(195, 95, sp));
-              b = Math.round(lerp(255, 65, sp));
-              a = Math.round(145 + sp * 85);
-            } else if (vizMode === "flood_extent") {
-              r = 45;
-              gr = Math.round(170 + shimmer * 35);
-              b = 255;
-              a = Math.round(125 + dn * 65);
-            } else {
-              // Reference-matched cobalt & electric-blue water with bright cyan caustics
-              r = Math.round(lerp(42, 10, dn) + shimmer * 26);
-              gr = Math.round(lerp(158, 72, dn) + shimmer * 34);
-              b = Math.round(lerp(255, 228, dn) + shimmer * 12);
-              a = Math.round(145 + dn * 88);
-            }
-          }
-
-          if (layersState.rainfallIntensity && this.currentStats.rainRate > 3) {
-            const rn = clamp(this.currentStats.rainRate / 160, 0, 1);
-            const band = 0.5 + 0.5 * Math.sin(x * 0.14 - phaseSec * 1.4 + y * 0.11);
-            const ra = Math.round(rn * band * 52);
-            r = Math.min(255, Math.round(lerp(r, 75, ra / 255)));
-            gr = Math.min(255, Math.round(lerp(gr, 185, ra / 255)));
-            b = Math.min(255, Math.round(lerp(b, 255, ra / 255)));
-            a = Math.max(a, ra);
-          }
-
-          data[p] = r;
-          data[p + 1] = gr;
-          data[p + 2] = b;
-          data[p + 3] = a;
+          if (d <= 0.06) continue;
+          const weight =
+            vizMode === "flow_speed"
+              ? clamp(this.currentSpeed[i] / 2.0, 0.2, 1.0)
+              : clamp(d / 2.2, 0.22, 1.0);
+          features.push({
+            type: "Feature",
+            properties: { w: Number(weight.toFixed(2)) },
+            geometry: {
+              type: "Point",
+              coordinates: [w + x * dx, lat],
+            },
+          });
         }
       }
-
-      this.offCtx.putImageData(this.imgData, 0, 0);
-      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      this.ctx.imageSmoothingEnabled = true;
-      this.ctx.imageSmoothingQuality = "high";
-      this.ctx.drawImage(this.offscreen, 0, 0, this.canvas.width, this.canvas.height);
-      return this.canvas.toDataURL("image/png");
+      return { type: "FeatureCollection", features };
     }
 
     sampleAtLatLon(lat, lon) {
@@ -1214,8 +1181,8 @@
         }
         this._syncParamSlidersToUI();
         this._rebuildSeries();
-        const initialUrl = this.renderer.renderFrame(0, this.vizMode, this.layersState);
-        this.layerCtrl.ensureCanvasLayers(initialUrl, this.particles.emptyFC, simData.bounds);
+        const initialFc = this.renderer.buildWaterGeoJSON(this.vizMode, this.layersState);
+        this.layerCtrl.ensureCanvasLayers(initialFc, this.particles.emptyFC);
         this._syncLayerToggles();
         this._forceWaterRefresh = true;
         this.cameraCtrl?.applyPreset("city", simData);
@@ -1328,13 +1295,11 @@
           this._syncSimulationAtTime();
         }
 
-        if (this._forceWaterRefresh || now - this._lastWaterUpload >= 85) {
+        if (this._forceWaterRefresh || now - this._lastWaterUpload >= 110) {
           this._forceWaterRefresh = false;
           this._lastWaterUpload = now;
-          const dataUrl = this.renderer.renderFrame(this._phaseSec, this.vizMode, this.layersState);
-          if (dataUrl && this.renderer.grid) {
-            this.layerCtrl?.updateWaterImage(dataUrl, this.renderer.grid.bounds);
-          }
+          const waterFc = this.renderer.buildWaterGeoJSON(this.vizMode, this.layersState);
+          this.layerCtrl?.updateWaterGeoJSON(waterFc, this.vizMode);
         }
 
         if (now - this._lastParticleUpload >= 42) {
