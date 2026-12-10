@@ -160,7 +160,15 @@
             layout: { "line-cap": "round", "line-join": "round" },
             paint: {
               "line-color": ["get", "color"],
-              "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 15, 2.5, 17, 3.8],
+              "line-width": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                12, ["*", ["get", "width"], 0.8],
+                15, ["*", ["get", "width"], 1.3],
+                17, ["*", ["get", "width"], 1.9],
+              ],
+              "line-blur": 0.65,
               "line-opacity": ["get", "alpha"],
             },
           },
@@ -525,18 +533,17 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. FloodParticleSystem — Vector GeoJSON flowing streaks (impossible to turn black)
+     3. FloodParticleSystem — Curved tapered Windy-style streamlines
      ------------------------------------------------------------------------ */
   class FloodParticleSystem {
-    constructor(count = 260) {
+    constructor(count = 320) {
       this.count = count;
       this.particles = [];
       for (let i = 0; i < count; i++) {
         this.particles.push({
           x: Math.random(),
           y: Math.random(),
-          px: 0,
-          py: 0,
+          trail: [],
           life: Math.random(),
         });
       }
@@ -546,7 +553,33 @@
     clear() {
       this.particles.forEach((pt) => {
         pt.life = 0;
+        pt.trail = [];
       });
+    }
+
+    _sampleVel(g, xNorm, yNorm) {
+      const N = g.grid_size;
+      const fx = clamp(xNorm * (N - 1), 0, N - 1.001);
+      const fy = clamp(yNorm * (N - 1), 0, N - 1.001);
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const tx = fx - x0;
+      const ty = fy - y0;
+      const i00 = y0 * N + x0;
+      const i10 = i00 + 1;
+      const i01 = i00 + N;
+      const i11 = i01 + 1;
+      const vx =
+        g.vx[i00] * (1 - tx) * (1 - ty) +
+        g.vx[i10] * tx * (1 - ty) +
+        g.vx[i01] * (1 - tx) * ty +
+        g.vx[i11] * tx * ty;
+      const vy =
+        g.vy[i00] * (1 - tx) * (1 - ty) +
+        g.vy[i10] * tx * (1 - ty) +
+        g.vy[i01] * (1 - tx) * ty +
+        g.vy[i11] * tx * ty;
+      return [vx, vy];
     }
 
     updateGeoJSON(renderer, enabled, dtSec, flowSpeedScale = 1.0) {
@@ -569,49 +602,58 @@
         if (d < 0.06 || pt.life <= 0) {
           pt.x = Math.random();
           pt.y = Math.random();
-          pt.px = pt.x;
-          pt.py = pt.y;
-          pt.life = 0.35 + Math.random() * 0.85;
+          pt.trail = [[w + pt.x * (e - w), n - pt.y * (n - s)]];
+          pt.life = 0.45 + Math.random() * 0.75;
           continue;
         }
 
-        const vx = g.vx[idx];
-        const vy = g.vy[idx];
+        const [vx, vy] = this._sampleVel(g, pt.x, pt.y);
         const spd = (spdArr[idx] || 0.45) * flowSpeedScale;
-        const step = (0.018 + spd * 0.026) * dtSec;
+        const step = (0.014 + spd * 0.022) * dtSec;
 
-        pt.px = pt.x;
-        pt.py = pt.y;
         pt.x += vx * step;
         pt.y += vy * step;
-        pt.life -= dtSec * 0.52;
+        pt.life -= dtSec * 0.48;
 
         if (pt.x < 0 || pt.x > 1 || pt.y < 0 || pt.y > 1) {
           pt.life = 0;
+          pt.trail = [];
           continue;
         }
 
-        // Extend tail slightly behind particle for a crisp streak
-        const tx = clamp(pt.x - vx * (0.008 + spd * 0.009), 0, 1);
-        const ty = clamp(pt.y - vy * (0.008 + spd * 0.009), 0, 1);
-        const lon0 = w + tx * (e - w);
-        const lat0 = n - ty * (n - s);
-        const lon1 = w + pt.x * (e - w);
-        const lat1 = n - pt.y * (n - s);
+        pt.trail.push([w + pt.x * (e - w), n - pt.y * (n - s)]);
+        if (pt.trail.length > 7) pt.trail.shift();
 
-        const alpha = Number(clamp(Math.sin(pt.life * Math.PI) * 0.92, 0.22, 0.95).toFixed(2));
+        if (pt.trail.length < 3) continue;
+
+        const baseAlpha = clamp(Math.sin(pt.life * Math.PI) * 0.92, 0.2, 0.94);
+        const mid = Math.floor(pt.trail.length / 2);
+
+        // Soft curved tail
         features.push({
           type: "Feature",
           properties: {
-            alpha,
-            color: spd > 0.85 ? "#f0fcff" : "#80dbff",
+            alpha: Number((baseAlpha * 0.36).toFixed(2)),
+            width: 1.1,
+            color: "#8ce0ff",
           },
           geometry: {
             type: "LineString",
-            coordinates: [
-              [lon0, lat0],
-              [lon1, lat1],
-            ],
+            coordinates: pt.trail.slice(0, mid + 1),
+          },
+        });
+
+        // Bright curved leading ribbon
+        features.push({
+          type: "Feature",
+          properties: {
+            alpha: Number((baseAlpha * 0.88).toFixed(2)),
+            width: 1.9,
+            color: spd > 0.85 ? "#ffffff" : "#baf0ff",
+          },
+          geometry: {
+            type: "LineString",
+            coordinates: pt.trail.slice(mid),
           },
         });
       }
