@@ -28,7 +28,7 @@ const state = {
     flood: true,
     water: true,
     buffers: true,
-    parcel: true,
+    parcel: false,
     relief: false,
     hand: false,
   },
@@ -757,11 +757,12 @@ function syncTerrainAndLayers() {
       id: "connector-line",
       type: "line",
       source: "connector-source",
+      layout: { visibility: "none" },
       paint: {
         "line-color": "#F2FAFA",
         "line-width": 2.4,
         "line-dasharray": [5, 4],
-        "line-opacity": 0.92,
+        "line-opacity": 0,
       },
     });
   }
@@ -2277,6 +2278,7 @@ function renderSurveyWaypoints(d) {
     waypointPopup.remove();
     waypointPopup = null;
   }
+  return;
   if (!d || !Number.isFinite(d.lat) || !Number.isFinite(d.lon)) return;
 
   const pts = [];
