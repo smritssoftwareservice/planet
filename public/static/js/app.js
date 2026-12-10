@@ -1184,6 +1184,7 @@ async function selectSite(siteId, flyTo = true) {
   const reqId = ++siteRequestCounter;
   state.activeSiteId = siteId;
   state.portfolioMode = false;
+  window.PlanetFloodSim?.onSiteChanged(siteId);
   document.getElementById("btn-portfolio-view")?.classList.remove("active");
   renderQuickSitePills();
   renderSiteCards();
@@ -4030,6 +4031,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   setRightSidebarOpen(false);
 
   initMap();
+  window.PlanetFloodSim?.init(map, () => state.activeSiteId);
   bindUIEvents();
   syncSurgeColorMotion(state.surgeM);
 

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, Response, jsonify, render_template, request, send_file
+from flask import Flask, Response, jsonify, render_template, request, send_file, send_from_directory
 
 from src.db import (
     add_inspection,
@@ -70,6 +70,11 @@ def _get_site_or_404(site_id: str) -> dict[str, Any] | None:
 @app.get("/")
 def index() -> str:
     return render_template("index.html")
+
+
+@app.get("/data/<path:subpath>")
+def serve_public_data(subpath: str):
+    return send_from_directory(str(ROOT_DIR / "public" / "data"), subpath)
 
 
 @app.get("/api/index")
