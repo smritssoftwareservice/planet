@@ -955,13 +955,13 @@
   </div>
 
   <!-- ======================================================================
-       DYNAMIC 3D FLOOD SIMULATION MODE OVERLAYS (Hidden unless active)
+       DYNAMIC 3D FLOOD SIMULATION MODE OVERLAYS (Reference-Matched UI)
        ====================================================================== -->
-  <aside id="flood-sim-panel" class="sim-panel gx-card" hidden aria-label="Flood Simulation Controls">
+  <aside id="flood-sim-panel" class="sim-panel" hidden aria-label="Flood Simulation Controls">
     <div class="sim-panel-head">
-      <div>
+      <div class="sim-panel-head-left">
+        <span class="sim-sec-title">FLOOD VISUALIZATION</span>
         <span class="sim-demo-badge">DEMO SIMULATION MODE</span>
-        <h3 class="sim-panel-title">3D Flood Simulation</h3>
       </div>
       <button id="btn-sim-exit" class="sim-close-btn" type="button" title="Exit Flood Simulation Mode">✕</button>
     </div>
@@ -969,31 +969,47 @@
     <div class="sim-panel-scroll">
       <!-- A. FLOOD VISUALIZATION -->
       <section class="sim-sec">
-        <div class="sim-sec-label">A. Flood Visualization</div>
-        <div class="sim-chip-grid">
-          <button type="button" class="sim-chip sim-viz-btn active" data-viz="depth_time">Depth Over Time</button>
-          <button type="button" class="sim-chip sim-viz-btn" data-viz="max_depth">Maximum Depth</button>
-          <button type="button" class="sim-chip sim-viz-btn" data-viz="flow_speed">Flow Speed</button>
-          <button type="button" class="sim-chip sim-viz-btn" data-viz="flow_paths">Flow Paths</button>
-          <button type="button" class="sim-chip sim-viz-btn" data-viz="flood_extent">Flood Extent</button>
+        <div class="sim-pill-pair">
+          <button type="button" class="sim-pill sim-viz-btn active" data-viz="depth_time">Depth Over Time</button>
+          <button type="button" class="sim-pill sim-viz-btn" data-viz="max_depth">Maximum Depth</button>
+        </div>
+
+        <div class="sim-slider-row sim-mt-8">
+          <div class="sim-slider-head"><span>Flow Speed</span><strong id="sim-val-flowspeed">1.0x</strong></div>
+          <input id="sim-flow-speed" type="range" min="0.2" max="2.5" step="0.1" value="1.0">
+        </div>
+
+        <div class="sim-pill-pair sim-mt-6">
+          <button type="button" class="sim-pill sim-viz-btn" data-viz="flow_paths">Flow Paths</button>
+          <button type="button" class="sim-pill sim-viz-btn" data-viz="flood_extent">Flood Extent</button>
+          <button type="button" class="sim-pill sim-viz-btn" data-viz="flow_speed">Flow Speed</button>
         </div>
       </section>
 
-      <!-- B. MAP VISUALIZATION -->
+      <!-- B. MAP & SIMULATION LAYERS (iOS Switches like Reference Video) -->
       <section class="sim-sec">
-        <div class="sim-sec-label">B. Map Visualization</div>
-        <div class="sim-toggle-grid">
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="satellite" checked><span>Satellite</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="terrain" checked><span>Terrain</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="buildings" checked><span>Buildings</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="roads" checked><span>Roads</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="drainageNetwork" checked><span>Drainage Net</span></label>
+        <div class="sim-sec-label">MAP VISUALIZATION</div>
+        <div class="sim-switch-list">
+          <label class="sim-switch-row"><span>Satellite</span><span class="sim-switch"><input type="checkbox" data-sim-layer="satellite" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Terrain</span><span class="sim-switch"><input type="checkbox" data-sim-layer="terrain" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Buildings</span><span class="sim-switch"><input type="checkbox" data-sim-layer="buildings" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Roads</span><span class="sim-switch"><input type="checkbox" data-sim-layer="roads" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Drainage Network</span><span class="sim-switch"><input type="checkbox" data-sim-layer="drainageNetwork" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Flood Extent</span><span class="sim-switch"><input type="checkbox" data-sim-layer="floodExtent" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Water Depth</span><span class="sim-switch"><input type="checkbox" data-sim-layer="waterDepth" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Flow Direction</span><span class="sim-switch"><input id="sim-layer-flowDirection" type="checkbox" data-sim-layer="flowDirection" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Flow Velocity</span><span class="sim-switch"><input type="checkbox" data-sim-layer="flowVelocity"><i></i></span></label>
+          <label class="sim-switch-row"><span>Rainfall Intensity</span><span class="sim-switch"><input type="checkbox" data-sim-layer="rainfallIntensity"><i></i></span></label>
+          <label class="sim-switch-row"><span>Building Exposure</span><span class="sim-switch"><input type="checkbox" data-sim-layer="buildingExposure"><i></i></span></label>
+          <label class="sim-switch-row"><span>Terrain Elevation</span><span class="sim-switch"><input type="checkbox" data-sim-layer="terrainElevation"><i></i></span></label>
+          <label class="sim-switch-row"><span>Terrain Slope</span><span class="sim-switch"><input type="checkbox" data-sim-layer="terrainSlope"><i></i></span></label>
+          <label class="sim-switch-row"><span>Low-Elevation Zones</span><span class="sim-switch"><input type="checkbox" data-sim-layer="lowElevationZones"><i></i></span></label>
         </div>
       </section>
 
       <!-- C. FLOOD PARAMETERS -->
       <section class="sim-sec">
-        <div class="sim-sec-label">C. Flood Parameters</div>
+        <div class="sim-sec-label">FLOOD PARAMETERS</div>
         <div class="sim-slider-row">
           <div class="sim-slider-head"><span>Rainfall Intensity</span><strong id="sim-val-rain">108 mm/hr</strong></div>
           <input id="sim-param-rain" type="range" min="15" max="180" step="5" value="108">
@@ -1018,49 +1034,33 @@
 
       <!-- D. SCENARIOS -->
       <section class="sim-sec">
-        <div class="sim-sec-label">D. Scenarios</div>
+        <div class="sim-sec-label">SCENARIOS</div>
         <div class="sim-chip-grid">
-          <button type="button" class="sim-chip sim-scenario-btn" data-scenario="light">Light Rainfall</button>
-          <button type="button" class="sim-chip sim-scenario-btn" data-scenario="moderate">Moderate Rainfall</button>
-          <button type="button" class="sim-chip sim-scenario-btn active" data-scenario="heavy">Heavy Rainfall</button>
-          <button type="button" class="sim-chip sim-scenario-btn" data-scenario="extreme">Extreme Rainfall</button>
-          <button type="button" class="sim-chip sim-scenario-btn" data-scenario="custom">Custom Simulation</button>
+          <button type="button" class="sim-pill sim-scenario-btn" data-scenario="light">Light Rainfall</button>
+          <button type="button" class="sim-pill sim-scenario-btn" data-scenario="moderate">Moderate Rainfall</button>
+          <button type="button" class="sim-pill sim-scenario-btn active" data-scenario="heavy">Heavy Rainfall</button>
+          <button type="button" class="sim-pill sim-scenario-btn" data-scenario="extreme">Extreme Rainfall</button>
+          <button type="button" class="sim-pill sim-scenario-btn" data-scenario="custom">Custom Simulation</button>
         </div>
       </section>
 
-      <!-- E. CAMERA PRESETS -->
+      <!-- E. 3D CAMERA PRESETS -->
       <section class="sim-sec">
-        <div class="sim-sec-label">3D Camera Presets</div>
+        <div class="sim-sec-label">3D CAMERA</div>
         <div class="sim-chip-grid">
-          <button type="button" class="sim-chip sim-cam-btn active" data-preset="city">City Overview</button>
-          <button type="button" class="sim-chip sim-cam-btn" data-preset="terrain">Terrain Overview</button>
-          <button type="button" class="sim-chip sim-cam-btn" data-preset="closeup">Flood Close-up</button>
-          <button type="button" class="sim-chip sim-cam-btn" data-preset="street">Street Level</button>
-          <button type="button" class="sim-chip sim-cam-btn" data-preset="auto">Auto Tracking</button>
+          <button type="button" class="sim-pill sim-cam-btn active" data-preset="city">City Overview</button>
+          <button type="button" class="sim-pill sim-cam-btn" data-preset="terrain">Terrain Overview</button>
+          <button type="button" class="sim-pill sim-cam-btn" data-preset="closeup">Flood Close-up</button>
+          <button type="button" class="sim-pill sim-cam-btn" data-preset="street">Street Level</button>
+          <button type="button" class="sim-pill sim-cam-btn" data-preset="auto">Auto Tracking</button>
         </div>
       </section>
 
-      <!-- F. SIMULATION LAYERS -->
+      <!-- F. EXPORTS -->
       <section class="sim-sec">
-        <div class="sim-sec-label">Simulation Layers</div>
-        <div class="sim-toggle-grid">
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="floodExtent" checked><span>Flood Extent</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="waterDepth" checked><span>Water Depth</span></label>
-          <label class="sim-chk"><input id="sim-layer-flowDirection" type="checkbox" data-sim-layer="flowDirection" checked><span>Flow Direction</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="flowVelocity"><span>Flow Velocity</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="rainfallIntensity"><span>Rainfall Radar</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="terrainElevation"><span>Terrain Elev</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="terrainSlope"><span>Terrain Slope</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="lowElevationZones"><span>Low Zones</span></label>
-          <label class="sim-chk"><input type="checkbox" data-sim-layer="buildingExposure" checked><span>Building Exposure</span></label>
-        </div>
-      </section>
-
-      <!-- G. EXPORTS -->
-      <section class="sim-sec">
-        <div class="sim-sec-label">Simulation Export</div>
+        <div class="sim-sec-label">EXPORT</div>
         <div class="sim-export-row">
-          <button id="btn-sim-export-video" type="button" class="sim-exp-btn">MP4/WebM</button>
+          <button id="btn-sim-export-video" type="button" class="sim-exp-btn">Video</button>
           <button id="btn-sim-export-png" type="button" class="sim-exp-btn">PNG</button>
           <button id="btn-sim-export-geojson" type="button" class="sim-exp-btn">GeoJSON</button>
           <button id="btn-sim-export-csv" type="button" class="sim-exp-btn">CSV</button>
@@ -1069,77 +1069,82 @@
     </div>
   </aside>
 
-  <!-- Interactive Flood Click Inspector -->
-  <div id="flood-sim-inspector" class="sim-inspector gx-card" hidden>
+  <!-- Interactive Flood Inspection Card (Reference-Matched) -->
+  <div id="flood-sim-inspector" class="sim-inspector" hidden>
     <div class="sim-insp-head">
-      <div>
-        <span class="sim-demo-badge">HYDRO PROBE</span>
-        <h4 id="sim-insp-location">Selected Flood Point</h4>
-        <div id="sim-insp-coords" class="sim-insp-coords">—</div>
-      </div>
+      <h4>Flood Inspection</h4>
       <button id="btn-sim-inspector-close" class="sim-close-btn" type="button">✕</button>
     </div>
-    <div class="sim-insp-body">
-      <div class="sim-insp-gauge" title="Current Water Depth">
-        <div id="sim-insp-gauge-fill" class="sim-insp-gauge-fill"></div>
-      </div>
-      <div class="sim-insp-grid">
-        <div><span>Ground Elev</span><strong id="sim-insp-elev">—</strong></div>
-        <div><span>Water Depth</span><strong id="sim-insp-depth">—</strong></div>
-        <div><span>Max Depth</span><strong id="sim-insp-max-depth">—</strong></div>
-        <div><span>Flow Velocity</span><strong id="sim-insp-vel">—</strong></div>
-        <div><span>Arrival Time</span><strong id="sim-insp-arrival">—</strong></div>
-        <div><span>Duration</span><strong id="sim-insp-duration">—</strong></div>
-        <div><span>Intensity</span><strong id="sim-insp-intensity">—</strong></div>
+    <div class="sim-insp-table">
+      <div class="sim-insp-row"><span>Selected Location</span><strong id="sim-insp-location">Site Probe</strong></div>
+      <div class="sim-insp-row"><span>Coordinates</span><strong id="sim-insp-coords">—</strong></div>
+      <div class="sim-insp-row"><span>Elevation</span><strong id="sim-insp-elev">—</strong></div>
+      <div class="sim-insp-row"><span>Current Water Depth</span><strong id="sim-insp-depth">—</strong></div>
+      <div class="sim-insp-row"><span>Max Water Depth</span><strong id="sim-insp-max-depth">—</strong></div>
+      <div class="sim-insp-row"><span>Flow Velocity</span><strong id="sim-insp-vel">—</strong></div>
+      <div class="sim-insp-row"><span>Arrival / Duration</span><strong><span id="sim-insp-arrival">—</span> · <span id="sim-insp-duration">—</span></strong></div>
+      <div class="sim-insp-row"><span>Flood Intensity</span><strong id="sim-insp-intensity">—</strong></div>
+    </div>
+    <div class="sim-insp-bar-row">
+      <span>Flow Velocity</span>
+      <div id="sim-insp-segments" class="sim-insp-segments">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
       </div>
     </div>
   </div>
 
-  <!-- Bottom Floating Flood Animation Timeline & 4 Graphs -->
-  <section id="flood-sim-timeline" class="sim-timeline gx-card" hidden aria-label="Flood Animation Timeline">
-    <div id="sim-graphs-drawer" class="sim-graphs-drawer" hidden>
-      <div class="sim-graph-card"><span>Water Depth vs Time (m)</span><canvas id="sim-chart-depth"></canvas></div>
-      <div class="sim-graph-card"><span>Flooded Area vs Time (ha)</span><canvas id="sim-chart-area"></canvas></div>
-      <div class="sim-graph-card"><span>Rainfall Intensity vs Time (mm/hr)</span><canvas id="sim-chart-rain"></canvas></div>
-      <div class="sim-graph-card"><span>Flow Velocity vs Time (m/s)</span><canvas id="sim-chart-speed"></canvas></div>
+  <!-- Bottom Floating Flood Animation Console (Reference-Matched) -->
+  <section id="flood-sim-timeline" class="sim-timeline" hidden aria-label="Flood Animation Timeline">
+    <div id="sim-extra-charts" class="sim-extra-charts" hidden>
+      <div class="sim-mini-chart"><span>Water Depth (m)</span><canvas id="sim-chart-depth"></canvas></div>
+      <div class="sim-mini-chart"><span>Flow Velocity (m/s)</span><canvas id="sim-chart-speed"></canvas></div>
     </div>
 
-    <div class="sim-tl-controls">
-      <div class="sim-tl-btns">
-        <button id="btn-sim-play" type="button" class="sim-tl-btn primary">⏸ Pause</button>
-        <button id="btn-sim-restart" type="button" class="sim-tl-btn">↺ Restart</button>
+    <div class="sim-dock-main">
+      <!-- Left: Play + Live Metrics + Interactive Hyetograph Scrubber -->
+      <div class="sim-dock-left">
+        <div class="sim-dock-top-row">
+          <button id="btn-sim-play" type="button" class="sim-play-circle" title="Play / Pause">⏸</button>
+          <div class="sim-time-block">
+            <strong id="sim-time-current">0:00</strong>
+            <span id="sim-time-total">Total 8:00</span>
+          </div>
+          <div class="sim-metric-cell"><span>Flooded Area</span><strong id="sim-stat-area">0.0 ha</strong></div>
+          <div class="sim-metric-cell"><span>Max Depth</span><strong id="sim-stat-depth">0.00 m</strong></div>
+          <div class="sim-metric-cell"><span>Water on Surface</span><strong id="sim-stat-vol">0 m³</strong></div>
+          <div class="sim-dock-actions">
+            <button id="btn-sim-restart" type="button" class="sim-dock-btn" title="Restart">↺</button>
+            <select id="sim-speed-select" class="sim-speed-select" aria-label="Playback speed">
+              <option value="0.25">0.25x</option>
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1x</option>
+              <option value="2">2x</option>
+              <option value="4">4x</option>
+            </select>
+            <button id="btn-sim-extra-graphs" type="button" class="sim-dock-btn">Depth/Vel</button>
+          </div>
+        </div>
+        <canvas id="sim-tl-hyetograph" class="sim-hyetograph-canvas" title="Click or drag to scrub flood timeline"></canvas>
       </div>
 
-      <div class="sim-tl-scrubber">
-        <span id="sim-time-current" class="sim-time-mono">00:00</span>
-        <input id="sim-timeline-slider" type="range" min="0" max="1000" value="250" aria-label="Simulation timeline">
-        <span id="sim-time-total" class="sim-time-mono">08:00</span>
+      <!-- Right: Always-visible Flooded Area & Rainfall Intensity live charts -->
+      <div class="sim-dock-charts">
+        <div class="sim-mini-chart">
+          <span>Flooded Area (ha)</span>
+          <canvas id="sim-chart-area"></canvas>
+        </div>
+        <div class="sim-mini-chart">
+          <span>Rainfall Intensity (mm/hr)</span>
+          <canvas id="sim-chart-rain"></canvas>
+        </div>
       </div>
-
-      <div class="sim-speed-group" role="group" aria-label="Playback speed">
-        <button type="button" class="sim-speed-btn" data-speed="0.25">0.25x</button>
-        <button type="button" class="sim-speed-btn" data-speed="0.5">0.5x</button>
-        <button type="button" class="sim-speed-btn active" data-speed="1">1x</button>
-        <button type="button" class="sim-speed-btn" data-speed="2">2x</button>
-        <button type="button" class="sim-speed-btn" data-speed="4">4x</button>
-      </div>
-
-      <button id="btn-sim-graphs-toggle" type="button" class="sim-tl-btn">📊 Graphs</button>
-    </div>
-
-    <div class="sim-tl-stats">
-      <div class="sim-stat-pill"><span>Flooded Area</span><strong id="sim-stat-area">0.0 ha</strong></div>
-      <div class="sim-stat-pill"><span>Max Depth</span><strong id="sim-stat-depth">0.00 m</strong></div>
-      <div class="sim-stat-pill"><span>Rainfall</span><strong id="sim-stat-rain">0 mm/h</strong></div>
-      <div class="sim-stat-pill"><span>Water Level</span><strong id="sim-stat-level">+0.00 m</strong></div>
-      <div class="sim-stat-hint">Click anywhere on map to inspect flood depth &amp; velocity</div>
     </div>
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="/static/js/flood_simulation.js?v=20261210-01"></script>
-  <script src="/static/js/app.js?v=20261210-01"></script>
+  <script src="/static/js/flood_simulation.js?v=20261210-02"></script>
+  <script src="/static/js/app.js?v=20261210-02"></script>
 </body>
 
 </html>
