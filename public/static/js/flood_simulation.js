@@ -87,7 +87,7 @@
       }
     }
 
-    ensureCanvasLayers(waterCanvas, particleCanvas, bounds) {
+    ensureCanvasLayers(waterDataUrl, emptyParticleFc, bounds) {
       if (!this.map || !bounds) return;
       const [w, s, e, n] = bounds;
       const coords = [
@@ -102,17 +102,16 @@
           ? "water-line"
           : undefined;
 
-      if (!this.map.getSource("sim-water-canvas")) {
-        this.map.addSource("sim-water-canvas", {
-          type: "canvas",
-          canvas: waterCanvas,
+      if (!this.map.getSource("sim-water-image")) {
+        this.map.addSource("sim-water-image", {
+          type: "image",
+          url: waterDataUrl,
           coordinates: coords,
-          animate: true,
         });
-        this.addedSources.add("sim-water-canvas");
+        this.addedSources.add("sim-water-image");
       } else {
-        const src = this.map.getSource("sim-water-canvas");
-        if (src && src.setCoordinates) src.setCoordinates(coords);
+        const src = this.map.getSource("sim-water-image");
+        if (src && src.updateImage) src.updateImage({ url: waterDataUrl, coordinates: coords });
       }
 
       if (!this.map.getLayer("sim-water-layer")) {
@@ -120,39 +119,66 @@
           {
             id: "sim-water-layer",
             type: "raster",
-            source: "sim-water-canvas",
-            paint: { "raster-opacity": 0.94, "raster-resampling": "linear" },
+            source: "sim-water-image",
+            paint: {
+              "raster-opacity": 0.90,
+              "raster-resampling": "linear",
+              "raster-fade-duration": 0,
+            },
           },
           beforeId
         );
         this.addedLayers.add("sim-water-layer");
       }
 
-      if (!this.map.getSource("sim-particle-canvas")) {
-        this.map.addSource("sim-particle-canvas", {
-          type: "canvas",
-          canvas: particleCanvas,
-          coordinates: coords,
-          animate: true,
+      if (!this.map.getSource("sim-particles-source")) {
+        this.map.addSource("sim-particles-source", {
+          type: "geojson",
+          data: emptyParticleFc,
         });
-        this.addedSources.add("sim-particle-canvas");
+        this.addedSources.add("sim-particles-source");
       } else {
-        const src = this.map.getSource("sim-particle-canvas");
-        if (src && src.setCoordinates) src.setCoordinates(coords);
+        this.map.getSource("sim-particles-source").setData(emptyParticleFc);
       }
 
       if (!this.map.getLayer("sim-particle-layer")) {
         this.map.addLayer(
           {
             id: "sim-particle-layer",
-            type: "raster",
-            source: "sim-particle-canvas",
-            paint: { "raster-opacity": 0.96, "raster-resampling": "linear" },
+            type: "line",
+            source: "sim-particles-source",
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: {
+              "line-color": ["get", "color"],
+              "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.4, 15, 2.4, 17, 3.6],
+              "line-opacity": ["get", "alpha"],
+            },
           },
           beforeId
         );
         this.addedLayers.add("sim-particle-layer");
       }
+    }
+
+    updateWaterImage(waterDataUrl, bounds) {
+      if (!this.map || !bounds) return;
+      const src = this.map.getSource("sim-water-image");
+      if (!src || !src.updateImage) return;
+      const [w, s, e, n] = bounds;
+      src.updateImage({
+        url: waterDataUrl,
+        coordinates: [
+          [w, n],
+          [e, n],
+          [e, s],
+          [w, s],
+        ],
+      });
+    }
+
+    updateParticlesGeoJSON(fc) {
+      const src = this.map && this.map.getSource("sim-particles-source");
+      if (src) src.setData(fc);
     }
 
     setLayerVisible(layerId, visible) {
@@ -215,8 +241,8 @@
     constructor() {
       this.grid = null;
       this.canvas = document.createElement("canvas");
-      this.canvas.width = 512;
-      this.canvas.height = 512;
+      this.canvas.width = 256;
+      this.canvas.height = 256;
       this.ctx = this.canvas.getContext("2d");
 
       this.offscreen = document.createElement("canvas");
@@ -503,6 +529,7 @@
       this.ctx.imageSmoothingEnabled = true;
       this.ctx.imageSmoothingQuality = "high";
       this.ctx.drawImage(this.offscreen, 0, 0, this.canvas.width, this.canvas.height);
+      return this.canvas.toDataURL("image/png");
     }
 
     sampleAtLatLon(lat, lon) {
@@ -531,15 +558,11 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. FloodParticleSystem — 950 crisp white & sky-blue directional streaks
+     3. FloodParticleSystem — Vector GeoJSON flowing streaks (impossible to turn black)
      ------------------------------------------------------------------------ */
   class FloodParticleSystem {
-    constructor(count = 950) {
+    constructor(count = 260) {
       this.count = count;
-      this.canvas = document.createElement("canvas");
-      this.canvas.width = 512;
-      this.canvas.height = 512;
-      this.ctx = this.canvas.getContext("2d");
       this.particles = [];
       for (let i = 0; i < count; i++) {
         this.particles.push({
@@ -550,33 +573,24 @@
           life: Math.random(),
         });
       }
+      this.emptyFC = { type: "FeatureCollection", features: [] };
     }
 
     clear() {
-      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      this.particles.forEach((pt) => {
+        pt.life = 0;
+      });
     }
 
-    updateAndDraw(renderer, enabled, dtSec, flowSpeedScale = 1.0) {
-      const ctx = this.ctx;
-      const W = this.canvas.width;
-      const H = this.canvas.height;
-
-      if (!enabled || !renderer.grid) {
-        this.clear();
-        return;
-      }
-
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
-      ctx.fillRect(0, 0, W, H);
-      ctx.globalCompositeOperation = "source-over";
+    updateGeoJSON(renderer, enabled, dtSec, flowSpeedScale = 1.0) {
+      if (!enabled || !renderer.grid) return this.emptyFC;
 
       const g = renderer.grid;
       const N = g.grid_size;
+      const [w, s, e, n] = g.bounds;
       const depthArr = renderer.currentDepth;
       const spdArr = renderer.currentSpeed;
-
-      ctx.lineCap = "round";
+      const features = [];
 
       for (let i = 0; i < this.count; i++) {
         const pt = this.particles[i];
@@ -585,7 +599,7 @@
         const idx = gy * N + gx;
         const d = depthArr[idx];
 
-        if (d < 0.07 || pt.life <= 0) {
+        if (d < 0.06 || pt.life <= 0) {
           pt.x = Math.random();
           pt.y = Math.random();
           pt.px = pt.x;
@@ -594,32 +608,48 @@
           continue;
         }
 
-        pt.px = pt.x;
-        pt.py = pt.y;
-
         const vx = g.vx[idx];
         const vy = g.vy[idx];
         const spd = (spdArr[idx] || 0.45) * flowSpeedScale;
-        const step = (0.022 + spd * 0.028) * dtSec;
+        const step = (0.018 + spd * 0.026) * dtSec;
 
-        pt.x += vx * step + (Math.random() - 0.5) * 0.001;
-        pt.y += vy * step + (Math.random() - 0.5) * 0.001;
-        pt.life -= dtSec * 0.55;
+        pt.px = pt.x;
+        pt.py = pt.y;
+        pt.x += vx * step;
+        pt.y += vy * step;
+        pt.life -= dtSec * 0.52;
 
         if (pt.x < 0 || pt.x > 1 || pt.y < 0 || pt.y > 1) {
           pt.life = 0;
           continue;
         }
 
-        const alpha = clamp(Math.sin(pt.life * Math.PI) * 0.95, 0.2, 0.96);
-        ctx.strokeStyle =
-          spd > 0.9 ? `rgba(240, 252, 255, ${alpha})` : `rgba(145, 226, 255, ${alpha})`;
-        ctx.lineWidth = spd > 0.9 ? 2.2 : 1.5;
-        ctx.beginPath();
-        ctx.moveTo(pt.px * W, pt.py * H);
-        ctx.lineTo(pt.x * W, pt.y * H);
-        ctx.stroke();
+        // Extend tail slightly behind particle for a crisp streak
+        const tx = clamp(pt.x - vx * (0.008 + spd * 0.009), 0, 1);
+        const ty = clamp(pt.y - vy * (0.008 + spd * 0.009), 0, 1);
+        const lon0 = w + tx * (e - w);
+        const lat0 = n - ty * (n - s);
+        const lon1 = w + pt.x * (e - w);
+        const lat1 = n - pt.y * (n - s);
+
+        const alpha = Number(clamp(Math.sin(pt.life * Math.PI) * 0.92, 0.22, 0.95).toFixed(2));
+        features.push({
+          type: "Feature",
+          properties: {
+            alpha,
+            color: spd > 0.85 ? "#f0fcff" : "#80dbff",
+          },
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [lon0, lat0],
+              [lon1, lat1],
+            ],
+          },
+        });
       }
+
+      return { type: "FeatureCollection", features };
     }
   }
 
@@ -966,13 +996,16 @@
       };
 
       this.renderer = new FloodWaterRenderer();
-      this.particles = new FloodParticleSystem(950);
+      this.particles = new FloodParticleSystem(260);
       this.analytics = new FloodAnalytics();
       this.layerCtrl = null;
       this.cameraCtrl = null;
       this.inspector = null;
       this._rafId = null;
       this._lastTs = 0;
+      this._lastWaterUpload = 0;
+      this._lastParticleUpload = 0;
+      this._forceWaterRefresh = true;
       this._phaseSec = 0;
       this._uiBound = false;
     }
@@ -1179,11 +1212,12 @@
         if (urbanData) {
           this.layerCtrl.ensureUrbanLayers(urbanData);
         }
-        this.layerCtrl.ensureCanvasLayers(this.renderer.canvas, this.particles.canvas, simData.bounds);
-
         this._syncParamSlidersToUI();
         this._rebuildSeries();
+        const initialUrl = this.renderer.renderFrame(0, this.vizMode, this.layersState);
+        this.layerCtrl.ensureCanvasLayers(initialUrl, this.particles.emptyFC, simData.bounds);
         this._syncLayerToggles();
+        this._forceWaterRefresh = true;
         this.cameraCtrl?.applyPreset("city", simData);
       } catch (err) {
         console.error("Flood simulation load error:", err);
@@ -1258,6 +1292,7 @@
       this.layerCtrl?.updateBuildingExposure(this.layersState.buildingExposure, stats.stageHandM);
       this.inspector?.update(totalMin);
       this.analytics.highlightTime(this.tNorm, this.renderer.timelineSeries);
+      this._forceWaterRefresh = true;
     }
 
     _syncLayerToggles() {
@@ -1273,11 +1308,14 @@
         this.layersState.buildingExposure,
         this.renderer.currentStats.stageHandM
       );
+      this._forceWaterRefresh = true;
     }
 
     _startLoop() {
       if (this._rafId) cancelAnimationFrame(this._rafId);
       this._lastTs = performance.now();
+      this._lastWaterUpload = 0;
+      this._lastParticleUpload = 0;
       const tick = (now) => {
         if (!this.active) return;
         const dtSec = Math.min(0.08, (now - this._lastTs) / 1000);
@@ -1290,16 +1328,27 @@
           this._syncSimulationAtTime();
         }
 
-        this.renderer.renderFrame(this._phaseSec, this.vizMode, this.layersState);
-        this.particles.updateAndDraw(
-          this.renderer,
-          this.layersState.flowDirection,
-          dtSec,
-          this.flowSpeedScale
-        );
-        this.cameraCtrl?.tickAutoTrack(dtSec);
-        this.map?.triggerRepaint();
+        if (this._forceWaterRefresh || now - this._lastWaterUpload >= 85) {
+          this._forceWaterRefresh = false;
+          this._lastWaterUpload = now;
+          const dataUrl = this.renderer.renderFrame(this._phaseSec, this.vizMode, this.layersState);
+          if (dataUrl && this.renderer.grid) {
+            this.layerCtrl?.updateWaterImage(dataUrl, this.renderer.grid.bounds);
+          }
+        }
 
+        if (now - this._lastParticleUpload >= 42) {
+          this._lastParticleUpload = now;
+          const fc = this.particles.updateGeoJSON(
+            this.renderer,
+            this.layersState.flowDirection,
+            0.045,
+            this.flowSpeedScale
+          );
+          this.layerCtrl?.updateParticlesGeoJSON(fc);
+        }
+
+        this.cameraCtrl?.tickAutoTrack(dtSec);
         this._rafId = requestAnimationFrame(tick);
       };
       this._rafId = requestAnimationFrame(tick);

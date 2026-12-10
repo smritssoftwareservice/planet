@@ -4444,9 +4444,13 @@ body.flood-sim-active #map-hud-bottom {
 .sim-slider-head {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   font-size: 10.5px;
   color: #a8bad0;
   margin-bottom: 2px;
+}
+.sim-slider-head span {
+  white-space: nowrap;
 }
 .sim-slider-head strong {
   color: #e6f2ff;
