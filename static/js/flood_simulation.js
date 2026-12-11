@@ -189,10 +189,13 @@
       this.currentSpeed = new Float32Array(128 * 128);
       this.roadMask = new Uint8Array(128 * 128);
       this.texBytes = new Uint8Array(128 * 128 * 4);
+      this.terrainBytes = new Uint8Array(128 * 128 * 4);
       this.texDirty = true;
+      this.terrainDirty = true;
       this.waterEnabled = true;
-      this.waterMode = 0; // 0: depth_time, 1: max_depth, 2: flow_speed
+      this.waterMode = 0; // 0: depth_time, 1: max_depth, 2: flow_speed, 3: flood_extent, 4: flow_paths
       this.waterTime = 0;
+      this.overlayFlags = { elev: 0, slope: 0, low: 0, rain: 0 };
       this.timelineSeries = [];
       this.currentStats = {
         timeMin: 0,
@@ -217,7 +220,17 @@
       this.maxDepth = new Float32Array(n * n);
       this.currentSpeed = new Float32Array(n * n);
       this.texBytes = new Uint8Array(n * n * 4);
+      this.terrainBytes = new Uint8Array(n * n * 4);
+      const elevSpan = Math.max(1.0, simData.elev_max_m - simData.elev_min_m);
+      for (let i = 0; i < n * n; i++) {
+        const p = i * 4;
+        this.terrainBytes[p] = Math.round(clamp((simData.elev[i] - simData.elev_min_m) / elevSpan, 0, 1) * 255);
+        this.terrainBytes[p + 1] = Math.round(clamp(simData.slope[i] / 18.0, 0, 1) * 255);
+        this.terrainBytes[p + 2] = simData.hand[i] < 1.8 ? Math.round((1.0 - simData.hand[i] / 1.8) * 255) : 0;
+        this.terrainBytes[p + 3] = 255;
+      }
       this.texDirty = true;
+      this.terrainDirty = true;
       this._buildRoadMask(simData, urbanData);
     }
 
@@ -378,13 +391,38 @@
 
     packTexture(vizMode, layersState, phaseSec) {
       this.waterTime = phaseSec;
-      this.waterEnabled = Boolean(
+      const showWater = Boolean(
         layersState.floodExtent ||
           layersState.waterDepth ||
           layersState.flowVelocity ||
           layersState.flowPaths
       );
-      this.waterMode = vizMode === "max_depth" ? 1 : vizMode === "flow_speed" ? 2 : 0;
+      this.overlayFlags = {
+        elev: layersState.terrainElevation ? 1 : 0,
+        slope: layersState.terrainSlope ? 1 : 0,
+        low: layersState.lowElevationZones ? 1 : 0,
+        rain: layersState.rainfallIntensity ? clamp(this.currentStats.rainRate / 140.0, 0.08, 1.0) : 0,
+      };
+      this.waterEnabled = Boolean(
+        showWater ||
+          layersState.terrainElevation ||
+          layersState.terrainSlope ||
+          layersState.lowElevationZones ||
+          layersState.rainfallIntensity
+      );
+      if (!showWater) {
+        this.waterMode = -1;
+      } else if (vizMode === "flow_speed" || (layersState.flowVelocity && !layersState.waterDepth)) {
+        this.waterMode = 2;
+      } else if (vizMode === "max_depth") {
+        this.waterMode = 1;
+      } else if (vizMode === "flood_extent" || (layersState.floodExtent && !layersState.waterDepth)) {
+        this.waterMode = 3;
+      } else if (vizMode === "flow_paths") {
+        this.waterMode = 4;
+      } else {
+        this.waterMode = 0;
+      }
       if (!this.grid) return;
 
       const len = this.grid.grid_size * this.grid.grid_size;
@@ -404,12 +442,18 @@
       let program = null;
       let vbo = null;
       let tex = null;
+      let terrainTex = null;
       let aPos = -1;
       let aUv = -1;
       let uMatrix = null;
       let uTex = null;
+      let uTerrainTex = null;
       let uMode = null;
       let uTime = null;
+      let uShowElev = null;
+      let uShowSlope = null;
+      let uShowLow = null;
+      let uRainNorm = null;
       let quadVerts = new Float32Array(24);
       let lastBoundsKey = "";
 
@@ -431,43 +475,80 @@
           const fsSrc = `
             precision mediump float;
             uniform sampler2D u_tex;
+            uniform sampler2D u_terrain_tex;
             uniform int u_mode;
             uniform float u_time;
+            uniform int u_show_elev;
+            uniform int u_show_slope;
+            uniform int u_show_low;
+            uniform float u_rain_norm;
             varying vec2 v_uv;
             void main() {
+              vec4 t = texture2D(u_terrain_tex, v_uv);
               vec4 s = texture2D(u_tex, v_uv);
-              float d = (u_mode == 1) ? (s.b * 2.5) : (s.r * 2.5);
-              if (d < 0.05) discard;
 
-              float edge = smoothstep(0.05, 0.09, d);
-              float ripple = 0.5 + 0.5 * sin(v_uv.x * 210.0 + u_time * 2.6) * cos(v_uv.y * 210.0 - u_time * 2.1);
+              vec3 outCol = vec3(0.0);
+              float outAlpha = 0.0;
 
-              vec3 col;
-              float alpha;
-              if (u_mode == 2) {
-                float sp = clamp(s.g * 1.15, 0.0, 1.0);
-                vec3 c0 = vec3(0.08, 0.80, 1.00);
-                vec3 c1 = vec3(1.00, 0.72, 0.05);
-                vec3 c2 = vec3(1.00, 0.30, 0.42);
-                col = sp < 0.5 ? mix(c0, c1, sp * 2.0) : mix(c1, c2, (sp - 0.5) * 2.0);
-                alpha = edge * (0.58 + sp * 0.34);
-              } else {
-                // Reference-matched Video-93281_(2).mp4 depth ramp: 0.05 -> 0.1 -> 0.3 -> 1 -> 2+ m
-                vec3 cShallow = vec3(0.45, 0.76, 1.00);
-                vec3 cMed     = vec3(0.20, 0.54, 1.00);
-                vec3 cDeep    = vec3(0.07, 0.30, 0.94);
-                vec3 cAbyss   = vec3(0.03, 0.14, 0.68);
-                if (d < 0.25) {
-                  col = mix(cShallow, cMed, clamp((d - 0.05) / 0.20, 0.0, 1.0));
-                } else if (d < 0.90) {
-                  col = mix(cMed, cDeep, clamp((d - 0.25) / 0.65, 0.0, 1.0));
-                } else {
-                  col = mix(cDeep, cAbyss, clamp((d - 0.90) / 1.30, 0.0, 1.0));
-                }
-                col += vec3(0.04, 0.07, 0.05) * ripple;
-                alpha = edge * mix(0.52, 0.92, clamp(d / 1.5, 0.0, 1.0));
+              if (u_show_elev == 1) {
+                vec3 eCol = mix(vec3(0.06, 0.42, 0.44), vec3(0.85, 0.72, 0.30), t.r);
+                outCol = eCol;
+                outAlpha = 0.42;
+              } else if (u_show_slope == 1) {
+                vec3 sCol = mix(vec3(0.08, 0.68, 0.52), vec3(0.98, 0.32, 0.34), t.g);
+                outCol = sCol;
+                outAlpha = 0.45;
+              } else if (u_show_low == 1 && t.b > 0.04) {
+                outCol = vec3(1.0, 0.62, 0.16);
+                outAlpha = 0.22 + t.b * 0.36;
               }
-              gl_FragColor = vec4(col * alpha, alpha);
+
+              float d = (u_mode == 1) ? (s.b * 2.5) : (s.r * 2.5);
+              if (u_mode >= 0 && d >= 0.05) {
+                float edge = smoothstep(0.05, 0.09, d);
+                float ripple = 0.5 + 0.5 * sin(v_uv.x * 210.0 + u_time * 2.6) * cos(v_uv.y * 210.0 - u_time * 2.1);
+
+                vec3 wCol;
+                float wAlpha;
+                if (u_mode == 2) {
+                  float sp = clamp(s.g * 1.15, 0.0, 1.0);
+                  vec3 c0 = vec3(0.08, 0.80, 1.00);
+                  vec3 c1 = vec3(1.00, 0.72, 0.05);
+                  vec3 c2 = vec3(1.00, 0.30, 0.42);
+                  wCol = sp < 0.5 ? mix(c0, c1, sp * 2.0) : mix(c1, c2, (sp - 0.5) * 2.0);
+                  wAlpha = edge * (0.58 + sp * 0.34);
+                } else if (u_mode == 3) {
+                  wCol = vec3(0.18, 0.65, 1.0);
+                  wAlpha = edge * 0.62;
+                } else {
+                  vec3 cShallow = vec3(0.45, 0.76, 1.00);
+                  vec3 cMed     = vec3(0.20, 0.54, 1.00);
+                  vec3 cDeep    = vec3(0.07, 0.30, 0.94);
+                  vec3 cAbyss   = vec3(0.03, 0.14, 0.68);
+                  if (d < 0.25) {
+                    wCol = mix(cShallow, cMed, clamp((d - 0.05) / 0.20, 0.0, 1.0));
+                  } else if (d < 0.90) {
+                    wCol = mix(cMed, cDeep, clamp((d - 0.25) / 0.65, 0.0, 1.0));
+                  } else {
+                    wCol = mix(cDeep, cAbyss, clamp((d - 0.90) / 1.30, 0.0, 1.0));
+                  }
+                  wCol += vec3(0.04, 0.07, 0.05) * ripple;
+                  wAlpha = edge * mix(0.52, 0.92, clamp(d / 1.5, 0.0, 1.0));
+                  if (u_mode == 4) wAlpha *= 0.48;
+                }
+                outCol = mix(outCol, wCol, wAlpha);
+                outAlpha = max(outAlpha, wAlpha);
+              }
+
+              if (u_rain_norm > 0.02) {
+                float band = 0.5 + 0.5 * sin(v_uv.x * 26.0 - u_time * 1.6 + v_uv.y * 22.0);
+                float rAlpha = u_rain_norm * band * 0.28;
+                outCol = mix(outCol, vec3(0.32, 0.84, 1.0), rAlpha);
+                outAlpha = max(outAlpha, rAlpha);
+              }
+
+              if (outAlpha <= 0.01) discard;
+              gl_FragColor = vec4(outCol * outAlpha, outAlpha);
             }
           `;
           const compile = (type, src) => {
@@ -485,17 +566,27 @@
           aUv = gl.getAttribLocation(program, "a_uv");
           uMatrix = gl.getUniformLocation(program, "u_matrix");
           uTex = gl.getUniformLocation(program, "u_tex");
+          uTerrainTex = gl.getUniformLocation(program, "u_terrain_tex");
           uMode = gl.getUniformLocation(program, "u_mode");
           uTime = gl.getUniformLocation(program, "u_time");
+          uShowElev = gl.getUniformLocation(program, "u_show_elev");
+          uShowSlope = gl.getUniformLocation(program, "u_show_slope");
+          uShowLow = gl.getUniformLocation(program, "u_show_low");
+          uRainNorm = gl.getUniformLocation(program, "u_rain_norm");
 
           vbo = gl.createBuffer();
-          tex = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, tex);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 128, 128, 0, gl.RGBA, gl.UNSIGNED_BYTE, self.texBytes);
+          const makeTex = (bytes) => {
+            const tx = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tx);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 128, 128, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+            return tx;
+          };
+          tex = makeTex(self.texBytes);
+          terrainTex = makeTex(self.terrainBytes);
         },
         render(gl, matrix) {
           if (!self.waterEnabled || !self.grid || !program) return;
@@ -522,15 +613,27 @@
           gl.uniformMatrix4fv(uMatrix, false, matrix);
           gl.uniform1i(uMode, self.waterMode);
           gl.uniform1f(uTime, self.waterTime);
+          gl.uniform1i(uShowElev, self.overlayFlags.elev);
+          gl.uniform1i(uShowSlope, self.overlayFlags.slope);
+          gl.uniform1i(uShowLow, self.overlayFlags.low);
+          gl.uniform1f(uRainNorm, self.overlayFlags.rain);
 
+          const N = self.grid.grid_size || 128;
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, tex);
           if (self.texDirty) {
-            const N = self.grid.grid_size || 128;
             gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, self.texBytes);
             self.texDirty = false;
           }
           gl.uniform1i(uTex, 0);
+
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, terrainTex);
+          if (self.terrainDirty) {
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, self.terrainBytes);
+            self.terrainDirty = false;
+          }
+          gl.uniform1i(uTerrainTex, 1);
 
           gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
           gl.bufferData(gl.ARRAY_BUFFER, quadVerts, gl.DYNAMIC_DRAW);
