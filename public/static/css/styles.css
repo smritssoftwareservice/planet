@@ -4356,6 +4356,29 @@ body.flood-sim-active #map-hud-bottom {
 .sim-mt-8 { margin-top: 8px; }
 .sim-mt-6 { margin-top: 6px; }
 
+.sim-depth-legend {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.sim-depth-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #73c2ff 0%, #338bff 35%, #124df2 70%, #0824ad 100%);
+}
+.sim-depth-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: #8ea3b9;
+  margin-top: 3px;
+}
+.sim-depth-caption {
+  font-size: 9.5px;
+  color: #a8bad0;
+  margin-top: 3px;
+}
+
 .sim-pill-pair,
 .sim-chip-grid {
   display: flex;

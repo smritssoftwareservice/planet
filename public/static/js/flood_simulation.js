@@ -87,7 +87,7 @@
       }
     }
 
-    ensureCanvasLayers(initialWaterFc, emptyParticleFc) {
+    ensureCanvasLayers() {
       if (!this.map) return;
       const beforeId = this.map.getLayer("sim-buildings-3d")
         ? "sim-buildings-3d"
@@ -95,49 +95,8 @@
           ? "water-line"
           : undefined;
 
-      if (!this.map.getSource("sim-water-source")) {
-        this.map.addSource("sim-water-source", {
-          type: "geojson",
-          data: initialWaterFc,
-        });
-        this.addedSources.add("sim-water-source");
-      } else {
-        this.map.getSource("sim-water-source").setData(initialWaterFc);
-      }
-
-      if (!this.map.getLayer("sim-water-layer")) {
-        this.map.addLayer(
-          {
-            id: "sim-water-layer",
-            type: "heatmap",
-            source: "sim-water-source",
-            paint: {
-              "heatmap-weight": ["get", "w"],
-              "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 12, 0.9, 15, 1.2, 17, 1.45],
-              "heatmap-radius": [
-                "interpolate",
-                ["exponential", 2],
-                ["zoom"],
-                12, 8,
-                14, 22,
-                16, 54,
-                17, 92,
-              ],
-              "heatmap-opacity": 0.88,
-              "heatmap-color": [
-                "interpolate",
-                ["linear"],
-                ["heatmap-density"],
-                0.0, "rgba(0, 0, 0, 0)",
-                0.14, "rgba(56, 198, 255, 0.46)",
-                0.42, "rgba(24, 114, 255, 0.76)",
-                0.78, "rgba(0, 58, 205, 0.88)",
-                1.0, "rgba(0, 38, 165, 0.94)",
-              ],
-            },
-          },
-          beforeId
-        );
+      if (!this.map.getLayer("sim-water-layer") && this.customWaterLayer) {
+        this.map.addLayer(this.customWaterLayer, beforeId);
         this.addedLayers.add("sim-water-layer");
       }
 
@@ -147,43 +106,12 @@
       }
     }
 
+    setCustomWaterLayer(layerDef) {
+      this.customWaterLayer = layerDef;
+    }
+
     setCustomParticleLayer(layerDef) {
       this.customParticleLayer = layerDef;
-    }
-
-    updateWaterGeoJSON(fc, vizMode) {
-      if (!this.map) return;
-      const src = this.map.getSource("sim-water-source");
-      if (src) src.setData(fc);
-      if (this.map.getLayer("sim-water-layer")) {
-        if (vizMode === "flow_speed") {
-          this.map.setPaintProperty("sim-water-layer", "heatmap-color", [
-            "interpolate",
-            ["linear"],
-            ["heatmap-density"],
-            0.0, "rgba(0, 0, 0, 0)",
-            0.15, "rgba(16, 210, 255, 0.48)",
-            0.5, "rgba(255, 183, 3, 0.78)",
-            0.9, "rgba(255, 77, 109, 0.90)",
-          ]);
-        } else {
-          this.map.setPaintProperty("sim-water-layer", "heatmap-color", [
-            "interpolate",
-            ["linear"],
-            ["heatmap-density"],
-            0.0, "rgba(0, 0, 0, 0)",
-            0.14, "rgba(56, 198, 255, 0.46)",
-            0.42, "rgba(24, 114, 255, 0.76)",
-            0.78, "rgba(0, 58, 205, 0.88)",
-            1.0, "rgba(0, 38, 165, 0.94)",
-          ]);
-        }
-      }
-    }
-
-    updateParticlesGeoJSON(fc) {
-      const src = this.map && this.map.getSource("sim-particles-source");
-      if (src) src.setData(fc);
     }
 
     setLayerVisible(layerId, visible) {
@@ -260,6 +188,11 @@
       this.maxDepth = new Float32Array(128 * 128);
       this.currentSpeed = new Float32Array(128 * 128);
       this.roadMask = new Uint8Array(128 * 128);
+      this.texBytes = new Uint8Array(128 * 128 * 4);
+      this.texDirty = true;
+      this.waterEnabled = true;
+      this.waterMode = 0; // 0: depth_time, 1: max_depth, 2: flow_speed
+      this.waterTime = 0;
       this.timelineSeries = [];
       this.currentStats = {
         timeMin: 0,
@@ -283,6 +216,8 @@
       this.currentDepth = new Float32Array(n * n);
       this.maxDepth = new Float32Array(n * n);
       this.currentSpeed = new Float32Array(n * n);
+      this.texBytes = new Uint8Array(n * n * 4);
+      this.texDirty = true;
       this._buildRoadMask(simData, urbanData);
     }
 
@@ -441,43 +376,174 @@
       return series;
     }
 
-    buildWaterGeoJSON(vizMode, layersState) {
-      if (!this.grid) return { type: "FeatureCollection", features: [] };
-      const showFlood =
+    packTexture(vizMode, layersState, phaseSec) {
+      this.waterTime = phaseSec;
+      this.waterEnabled = Boolean(
         layersState.floodExtent ||
-        layersState.waterDepth ||
-        layersState.flowVelocity ||
-        layersState.flowPaths;
-      if (!showFlood) return { type: "FeatureCollection", features: [] };
+          layersState.waterDepth ||
+          layersState.flowVelocity ||
+          layersState.flowPaths
+      );
+      this.waterMode = vizMode === "max_depth" ? 1 : vizMode === "flow_speed" ? 2 : 0;
+      if (!this.grid) return;
 
-      const g = this.grid;
-      const N = g.grid_size;
-      const [w, s, e, n] = g.bounds;
-      const dx = (e - w) / (N - 1);
-      const dy = (n - s) / (N - 1);
-      const features = [];
-
-      for (let y = 0; y < N; y += 3) {
-        const lat = n - y * dy;
-        for (let x = 0; x < N; x += 3) {
-          const i = y * N + x;
-          const d = vizMode === "max_depth" ? this.maxDepth[i] : this.currentDepth[i];
-          if (d <= 0.06) continue;
-          const weight =
-            vizMode === "flow_speed"
-              ? clamp(this.currentSpeed[i] / 2.0, 0.2, 1.0)
-              : clamp(d / 2.2, 0.22, 1.0);
-          features.push({
-            type: "Feature",
-            properties: { w: Number(weight.toFixed(2)) },
-            geometry: {
-              type: "Point",
-              coordinates: [w + x * dx, lat],
-            },
-          });
-        }
+      const len = this.grid.grid_size * this.grid.grid_size;
+      const bytes = this.texBytes;
+      for (let i = 0; i < len; i++) {
+        const p = i * 4;
+        bytes[p] = Math.min(255, Math.round((this.currentDepth[i] / 2.5) * 255));
+        bytes[p + 1] = Math.min(255, Math.round((this.currentSpeed[i] / 2.2) * 255));
+        bytes[p + 2] = Math.min(255, Math.round((this.maxDepth[i] / 2.5) * 255));
+        bytes[p + 3] = 255;
       }
-      return { type: "FeatureCollection", features };
+      this.texDirty = true;
+    }
+
+    createCustomWaterLayer() {
+      const self = this;
+      let program = null;
+      let vbo = null;
+      let tex = null;
+      let aPos = -1;
+      let aUv = -1;
+      let uMatrix = null;
+      let uTex = null;
+      let uMode = null;
+      let uTime = null;
+      let quadVerts = new Float32Array(24);
+      let lastBoundsKey = "";
+
+      return {
+        id: "sim-water-layer",
+        type: "custom",
+        renderingMode: "2d",
+        onAdd(map, gl) {
+          const vsSrc = `
+            uniform mat4 u_matrix;
+            attribute vec2 a_pos;
+            attribute vec2 a_uv;
+            varying vec2 v_uv;
+            void main() {
+              gl_Position = u_matrix * vec4(a_pos, 0.0, 1.0);
+              v_uv = a_uv;
+            }
+          `;
+          const fsSrc = `
+            precision mediump float;
+            uniform sampler2D u_tex;
+            uniform int u_mode;
+            uniform float u_time;
+            varying vec2 v_uv;
+            void main() {
+              vec4 s = texture2D(u_tex, v_uv);
+              float d = (u_mode == 1) ? (s.b * 2.5) : (s.r * 2.5);
+              if (d < 0.05) discard;
+
+              float edge = smoothstep(0.05, 0.09, d);
+              float ripple = 0.5 + 0.5 * sin(v_uv.x * 210.0 + u_time * 2.6) * cos(v_uv.y * 210.0 - u_time * 2.1);
+
+              vec3 col;
+              float alpha;
+              if (u_mode == 2) {
+                float sp = clamp(s.g * 1.15, 0.0, 1.0);
+                vec3 c0 = vec3(0.08, 0.80, 1.00);
+                vec3 c1 = vec3(1.00, 0.72, 0.05);
+                vec3 c2 = vec3(1.00, 0.30, 0.42);
+                col = sp < 0.5 ? mix(c0, c1, sp * 2.0) : mix(c1, c2, (sp - 0.5) * 2.0);
+                alpha = edge * (0.58 + sp * 0.34);
+              } else {
+                // Reference-matched Video-93281_(2).mp4 depth ramp: 0.05 -> 0.1 -> 0.3 -> 1 -> 2+ m
+                vec3 cShallow = vec3(0.45, 0.76, 1.00);
+                vec3 cMed     = vec3(0.20, 0.54, 1.00);
+                vec3 cDeep    = vec3(0.07, 0.30, 0.94);
+                vec3 cAbyss   = vec3(0.03, 0.14, 0.68);
+                if (d < 0.25) {
+                  col = mix(cShallow, cMed, clamp((d - 0.05) / 0.20, 0.0, 1.0));
+                } else if (d < 0.90) {
+                  col = mix(cMed, cDeep, clamp((d - 0.25) / 0.65, 0.0, 1.0));
+                } else {
+                  col = mix(cDeep, cAbyss, clamp((d - 0.90) / 1.30, 0.0, 1.0));
+                }
+                col += vec3(0.04, 0.07, 0.05) * ripple;
+                alpha = edge * mix(0.52, 0.92, clamp(d / 1.5, 0.0, 1.0));
+              }
+              gl_FragColor = vec4(col * alpha, alpha);
+            }
+          `;
+          const compile = (type, src) => {
+            const sh = gl.createShader(type);
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            return sh;
+          };
+          program = gl.createProgram();
+          gl.attachShader(program, compile(gl.VERTEX_SHADER, vsSrc));
+          gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fsSrc));
+          gl.linkProgram(program);
+
+          aPos = gl.getAttribLocation(program, "a_pos");
+          aUv = gl.getAttribLocation(program, "a_uv");
+          uMatrix = gl.getUniformLocation(program, "u_matrix");
+          uTex = gl.getUniformLocation(program, "u_tex");
+          uMode = gl.getUniformLocation(program, "u_mode");
+          uTime = gl.getUniformLocation(program, "u_time");
+
+          vbo = gl.createBuffer();
+          tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 128, 128, 0, gl.RGBA, gl.UNSIGNED_BYTE, self.texBytes);
+        },
+        render(gl, matrix) {
+          if (!self.waterEnabled || !self.grid || !program) return;
+
+          const [w, s, e, n] = self.grid.bounds;
+          const bKey = `${w},${s},${e},${n}`;
+          if (bKey !== lastBoundsKey) {
+            lastBoundsKey = bKey;
+            const x0 = lonLatToMercatorX(w);
+            const x1 = lonLatToMercatorX(e);
+            const y0 = lonLatToMercatorY(n);
+            const y1 = lonLatToMercatorY(s);
+            quadVerts.set([
+              x0, y0, 0, 0,
+              x1, y0, 1, 0,
+              x0, y1, 0, 1,
+              x0, y1, 0, 1,
+              x1, y0, 1, 0,
+              x1, y1, 1, 1,
+            ]);
+          }
+
+          gl.useProgram(program);
+          gl.uniformMatrix4fv(uMatrix, false, matrix);
+          gl.uniform1i(uMode, self.waterMode);
+          gl.uniform1f(uTime, self.waterTime);
+
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          if (self.texDirty) {
+            const N = self.grid.grid_size || 128;
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, self.texBytes);
+            self.texDirty = false;
+          }
+          gl.uniform1i(uTex, 0);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+          gl.bufferData(gl.ARRAY_BUFFER, quadVerts, gl.DYNAMIC_DRAW);
+          gl.enableVertexAttribArray(aPos);
+          gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 16, 0);
+          gl.enableVertexAttribArray(aUv);
+          gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 16, 8);
+
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        },
+      };
     }
 
     sampleAtLatLon(lat, lon) {
@@ -1097,6 +1163,7 @@
       this.map = mapInstance;
       this.getActiveSiteIdFn = getActiveSiteIdFn;
       this.layerCtrl = new FloodLayerController(this.map);
+      this.layerCtrl.setCustomWaterLayer(this.renderer.createCustomWaterLayer());
       this.layerCtrl.setCustomParticleLayer(this.particles.createCustomLayer());
       this.cameraCtrl = new FloodCameraController(this.map);
       this.inspector = new FloodInspector(this.renderer, this.map);
@@ -1298,10 +1365,9 @@
         }
         this._syncParamSlidersToUI();
         this._rebuildSeries();
-        const initialFc = this.renderer.buildWaterGeoJSON(this.vizMode, this.layersState);
-        this.layerCtrl.ensureCanvasLayers(initialFc, this.particles.emptyFC);
+        this.renderer.packTexture(this.vizMode, this.layersState, 0);
+        this.layerCtrl.ensureCanvasLayers();
         this._syncLayerToggles();
-        this._forceWaterRefresh = true;
         this.cameraCtrl?.applyPreset("city", simData);
       } catch (err) {
         console.error("Flood simulation load error:", err);
@@ -1421,14 +1487,8 @@
           }
         }
 
-        if (this._forceWaterRefresh || now - this._lastWaterUpload >= 280) {
-          this._forceWaterRefresh = false;
-          this._lastWaterUpload = now;
-          const waterFc = this.renderer.buildWaterGeoJSON(this.vizMode, this.layersState);
-          this.layerCtrl?.updateWaterGeoJSON(waterFc, this.vizMode);
-        }
-
-        // Pure WebGL 60 FPS GPU particle streamlines (zero GeoJSON Worker overhead)
+        // Pure WebGL 60 FPS water texture & curved streamlines (Zero GeoJSON Worker lag)
+        this.renderer.packTexture(this.vizMode, this.layersState, this._phaseSec);
         this.particles.stepAndBuildBuffer(
           this.renderer,
           this.layersState.flowDirection,
