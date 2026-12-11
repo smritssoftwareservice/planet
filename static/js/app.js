@@ -137,6 +137,10 @@ const BASEMAPS = {
     type: "styleUrl",
     styleUrl: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   },
+  f4map: {
+    type: "styleUrl",
+    styleUrl: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+  },
 };
 
 function buildMapLibreStyle(key) {
@@ -897,6 +901,40 @@ function syncTerrainAndLayers() {
   syncOverlayImageLayer();
   syncAllLayerVisibilities();
   bindLayerHoverEvents();
+  syncF4Map3DLayer(state.activeSiteId);
+}
+
+const f4mapUrbanCache = new Map();
+async function syncF4Map3DLayer(siteId) {
+  if (!map || state.basemap !== "f4map") return;
+  const sid = siteId || "site_1";
+  try {
+    if (!f4mapUrbanCache.has(sid)) {
+      const res = await fetch(`/data/layers/${sid}_urban.json`);
+      if (res.ok) f4mapUrbanCache.set(sid, await res.json());
+    }
+    const urban = f4mapUrbanCache.get(sid);
+    if (!urban || state.basemap !== "f4map") return;
+    if (!map.getSource("f4map-buildings")) {
+      map.addSource("f4map-buildings", { type: "geojson", data: urban.buildings });
+    } else {
+      map.getSource("f4map-buildings").setData(urban.buildings);
+    }
+    if (!map.getLayer("f4map-buildings-3d")) {
+      map.addLayer({
+        id: "f4map-buildings-3d",
+        type: "fill-extrusion",
+        source: "f4map-buildings",
+        paint: {
+          "fill-extrusion-color": "#ebe4d6",
+          "fill-extrusion-height": ["coalesce", ["get", "height"], 8],
+          "fill-extrusion-base": 0,
+          "fill-extrusion-opacity": 0.94,
+          "fill-extrusion-vertical-gradient": true,
+        },
+      });
+    }
+  } catch {}
 }
 
 function toggle3DMode(forceState = null) {
@@ -1003,6 +1041,9 @@ function applyBasemap(key) {
   map.once("idle", () => {
     if (!state.mapStyleLoaded || !map.getSource("water-source")) {
       syncTerrainAndLayers();
+    }
+    if (key === "f4map") {
+      map.easeTo({ pitch: 56, zoom: Math.max(map.getZoom(), 15.8), duration: 700 });
     }
   });
 }
@@ -1282,6 +1323,9 @@ async function selectSite(siteId, flyTo = true) {
   window.PlanetFloodSim?.onSiteChanged(siteId);
   if (state.layers.lakeBuffers || state.layers.depressions || state.layers.impervious || state.layers.sponge) {
     window.__ensureFreeFloodIntelLoaded?.(siteId);
+  }
+  if (state.basemap === "f4map") {
+    syncF4Map3DLayer(siteId);
   }
   document.getElementById("btn-portfolio-view")?.classList.remove("active");
   renderQuickSitePills();
