@@ -11,7 +11,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261211-14" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261211-15" />
 </head>
 
 <body>
@@ -80,16 +80,6 @@
           <path d="M12 3v7m0 0-3-3m3 3 3-3" />
         </svg>
         <span>Flood Simulation</span>
-      </button>
-
-      <button id="btn-street-view" class="btn gx-nav-btn gx-nav-sv" type="button"
-        title="Open 360° Street View Panorama &amp; Road Explorer">
-        <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="5" r="2.5" />
-          <path d="M9 11a3 3 0 0 1 6 0v5h-2v5h-2v-5H9v-5Z" />
-        </svg>
-        <span>Street View</span>
       </button>
 
       <div class="dropdown-wrap" id="export-dropdown-wrap">
@@ -415,13 +405,21 @@
           </button>
         </div>
 
-        <!-- Bottom-Right Zoom Pill (- | + | Compass) -->
+        <!-- Bottom-Right Zoom Pill (- | + | Compass | Street View) -->
         <div class="gx-dock-pill gx-zoom-dock" role="group" aria-label="Map zoom controls">
           <button id="btn-map-zoom-out" class="gx-zoom-btn" type="button" title="Zoom out"
             aria-label="Zoom out">−</button>
           <button id="btn-map-zoom-in" class="gx-zoom-btn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
           <button id="btn-map-reset-north" class="gx-zoom-btn" type="button" title="Reset bearing north"
             aria-label="Reset map north">⌖</button>
+          <button id="btn-street-view" class="gx-zoom-btn gx-zoom-sv" type="button"
+            title="360° Street View Panorama" aria-label="360° Street View Panorama">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="5" r="2.4" />
+              <path d="M9 11a3 3 0 0 1 6 0v4.5h-1.8V21h-2.4v-5.5H9V11Z" />
+            </svg>
+          </button>
         </div>
       </div>
     </section>

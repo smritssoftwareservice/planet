@@ -5038,11 +5038,15 @@ body.flood-sim-active #map-hud-bottom {
 /* ==========================================================================
    360° STREET VIEW MODE OVERLAY (Beside Flood Simulation)
    ========================================================================== */
+.gx-zoom-sv {
+  color: #f59e0b !important;
+}
+.gx-zoom-sv.active,
 .gx-nav-sv.active {
   background: linear-gradient(135deg, #00C4B4, #0ea5e9) !important;
   color: #03181a !important;
   font-weight: 700;
-  box-shadow: 0 0 18px rgba(0, 196, 180, 0.48);
+  box-shadow: 0 0 14px rgba(0, 196, 180, 0.55);
 }
 
 .sv-overlay {
