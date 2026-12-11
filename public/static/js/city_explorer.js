@@ -45,10 +45,22 @@
     },
   };
 
+  function _makeCirclePoly(cx, cy, r, sides = 12) {
+    const ring = [];
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * Math.PI * 2;
+      ring.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+    ring.push(ring[0]);
+    return [ring];
+  }
+
   function buildTreeCrownsFromParks(parksFc) {
-    const feats = [];
+    const trunks = [];
+    const crowns = [];
+    const tops = [];
     if (!parksFc || !Array.isArray(parksFc.features)) {
-      return { type: "FeatureCollection", features: feats };
+      return { trunks, crowns, tops };
     }
     const treeClasses = new Set(["forest", "wood", "orchard", "scrub", "park", "garden"]);
     for (const f of parksFc.features) {
@@ -64,7 +76,6 @@
         if (y > maxY) maxY = y;
       }
       const step = 0.00018;
-      const r = 0.000046;
       let count = 0;
       for (let y = minY + step * 0.5; y <= maxY - step * 0.3 && count < 55; y += step) {
         for (let x = minX + step * 0.5; x <= maxX - step * 0.3 && count < 55; x += step) {
@@ -78,26 +89,28 @@
           }
           if (!inside) continue;
           count++;
-          feats.push({
+          const jx = x + (((count * 37) % 11) - 5) * 0.000006;
+          const jy = y + (((count * 53) % 11) - 5) * 0.000006;
+          const h = 6.2 + ((count * 7) % 4);
+          trunks.push({
             type: "Feature",
-            properties: { h: 5.5 + ((count * 7) % 5), c: count % 2 === 0 ? "#4c6e31" : "#3d5926" },
-            geometry: {
-              type: "Polygon",
-              coordinates: [[
-                [x - r, y - r * 0.5],
-                [x, y - r],
-                [x + r, y - r * 0.5],
-                [x + r, y + r * 0.5],
-                [x, y + r],
-                [x - r, y + r * 0.5],
-                [x - r, y - r * 0.5],
-              ]],
-            },
+            properties: { h: 2.3, b: 0, c: "#6b4c35" },
+            geometry: { type: "Polygon", coordinates: _makeCirclePoly(jx, jy, 0.000011, 8) },
+          });
+          crowns.push({
+            type: "Feature",
+            properties: { h: h * 0.78, b: 2.1, c: count % 2 === 0 ? "#3f6e29" : "#4b7d31" },
+            geometry: { type: "Polygon", coordinates: _makeCirclePoly(jx, jy, 0.000044, 12) },
+          });
+          tops.push({
+            type: "Feature",
+            properties: { h, b: h * 0.68, c: count % 2 === 0 ? "#5c9438" : "#67a340" },
+            geometry: { type: "Polygon", coordinates: _makeCirclePoly(jx, jy, 0.000028, 12) },
           });
         }
       }
     }
-    return { type: "FeatureCollection", features: feats };
+    return { trunks, crowns, tops };
   }
 
   class CityExplorerManager {
@@ -249,11 +262,13 @@
           const res = await fetch(`/data/city/${sid}_city.json`);
           if (res.ok) {
             const b = await res.json();
-            const crownTrees = buildTreeCrownsFromParks(b.parks);
+            const { trunks, crowns, tops } = buildTreeCrownsFromParks(b.parks);
+            b._mergedTrunks = { type: "FeatureCollection", features: trunks };
             b._mergedTrees = {
               type: "FeatureCollection",
-              features: [...(b.trees?.features || []), ...crownTrees.features],
+              features: [...(b.trees?.features || []), ...crowns],
             };
+            b._mergedTreeTops = { type: "FeatureCollection", features: tops };
             this.bundleCache.set(sid, b);
           }
         }
@@ -283,7 +298,9 @@
       ensureSrc("city-rail-src", bundle.railways);
       ensureSrc("city-buildings-src", bundle.buildings);
       ensureSrc("city-rooftops-src", bundle.rooftops);
+      ensureSrc("city-tree-trunks-src", bundle._mergedTrunks || { type: "FeatureCollection", features: [] });
       ensureSrc("city-trees-src", bundle._mergedTrees || bundle.trees);
+      ensureSrc("city-tree-tops-src", bundle._mergedTreeTops || { type: "FeatureCollection", features: [] });
 
       if (!this.map.getLayer("city-landuse-fill")) {
         this.map.addLayer({
@@ -391,6 +408,20 @@
           },
         });
       }
+      if (!this.map.getLayer("city-tree-trunks-3d")) {
+        this.map.addLayer({
+          id: "city-tree-trunks-3d",
+          type: "fill-extrusion",
+          source: "city-tree-trunks-src",
+          minzoom: 14,
+          paint: {
+            "fill-extrusion-color": "#6b4c35",
+            "fill-extrusion-height": ["coalesce", ["get", "h"], 2.3],
+            "fill-extrusion-base": 0,
+            "fill-extrusion-opacity": 0.95,
+          },
+        });
+      }
       if (!this.map.getLayer("city-trees-3d")) {
         this.map.addLayer({
           id: "city-trees-3d",
@@ -398,10 +429,25 @@
           source: "city-trees-src",
           minzoom: 14,
           paint: {
-            "fill-extrusion-color": ["coalesce", ["get", "c"], "#4c6e31"],
-            "fill-extrusion-height": ["coalesce", ["get", "h"], 7],
-            "fill-extrusion-base": 1.2,
-            "fill-extrusion-opacity": 0.92,
+            "fill-extrusion-color": ["coalesce", ["get", "c"], "#3f6e29"],
+            "fill-extrusion-height": ["coalesce", ["get", "h"], 6.0],
+            "fill-extrusion-base": ["coalesce", ["get", "b"], 2.0],
+            "fill-extrusion-opacity": 0.94,
+            "fill-extrusion-vertical-gradient": true,
+          },
+        });
+      }
+      if (!this.map.getLayer("city-tree-tops-3d")) {
+        this.map.addLayer({
+          id: "city-tree-tops-3d",
+          type: "fill-extrusion",
+          source: "city-tree-tops-src",
+          minzoom: 14,
+          paint: {
+            "fill-extrusion-color": ["coalesce", ["get", "c"], "#5c9438"],
+            "fill-extrusion-height": ["coalesce", ["get", "h"], 8.0],
+            "fill-extrusion-base": ["coalesce", ["get", "b"], 5.0],
+            "fill-extrusion-opacity": 0.95,
             "fill-extrusion-vertical-gradient": true,
           },
         });
@@ -472,7 +518,9 @@
       setVis("city-roads-line", this.layers.roads);
       setVis("city-bridges-line", this.layers.bridges);
       setVis("city-railway-line", this.layers.railway);
+      setVis("city-tree-trunks-3d", this.layers.trees);
       setVis("city-trees-3d", this.layers.trees);
+      setVis("city-tree-tops-3d", this.layers.trees);
       setVis("city-parks-fill", this.layers.parks);
       setVis("city-water-fill", this.layers.waterBodies);
       setVis("water-fill", this.layers.waterBodies);
