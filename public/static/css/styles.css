@@ -4247,10 +4247,10 @@ textarea[aria-invalid="true"] {
    DYNAMIC 3D FLOOD SIMULATION MODE UI (Reference-Matched Slate & Cobalt)
    ========================================================================== */
 .gx-nav-sim.active {
-  background: linear-gradient(135deg, #2589ff, #1562d6) !important;
-  color: #ffffff !important;
+  background: linear-gradient(135deg, #00C4B4, #009688) !important;
+  color: #041d1f !important;
   font-weight: 700;
-  box-shadow: 0 0 18px rgba(37, 137, 255, 0.55);
+  box-shadow: 0 0 18px rgba(0, 196, 180, 0.48);
 }
 
 body.flood-sim-active #golfx-hud-left,
@@ -4266,18 +4266,30 @@ body.flood-sim-active #map-hud-bottom {
   top: 68px;
   left: 16px;
   bottom: 16px;
-  width: 252px;
+  width: 248px;
   z-index: 28;
   display: flex;
   flex-direction: column;
-  background: rgba(15, 21, 28, 0.90);
+  background: rgba(11, 27, 30, 0.88);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 12px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
-  color: #e6eef7;
+  border: 1px solid rgba(0, 196, 180, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+  color: #e6f5f5;
   overflow: hidden;
+}
+.sim-panel.is-collapsed {
+  bottom: auto;
+  height: auto;
+}
+.sim-panel.is-collapsed .sim-panel-scroll {
+  display: none;
+}
+
+.sim-panel-head-actions {
+  display: flex;
+  gap: 4px;
 }
 
 .sim-panel[hidden],
@@ -4314,9 +4326,9 @@ body.flood-sim-active #map-hud-bottom {
   font-size: 8.5px;
   font-weight: 700;
   letter-spacing: 0.07em;
-  color: #6cb8ff;
-  background: rgba(37, 137, 255, 0.16);
-  border: 1px solid rgba(37, 137, 255, 0.35);
+  color: #2CEAD9;
+  background: rgba(0, 196, 180, 0.15);
+  border: 1px solid rgba(0, 196, 180, 0.36);
   border-radius: 999px;
   padding: 1px 6px;
 }
@@ -4394,20 +4406,21 @@ body.flood-sim-active #map-hud-bottom {
   padding: 5px 8px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.10);
-  background: #1b232d;
-  color: #b7c8da;
+  background: rgba(18, 40, 44, 0.85);
+  color: #b7d8d8;
   cursor: pointer;
   transition: all 140ms ease;
 }
 .sim-pill:hover {
-  border-color: rgba(37, 137, 255, 0.5);
+  border-color: rgba(0, 196, 180, 0.5);
   color: #fff;
 }
 .sim-pill.active {
-  background: #2589ff;
-  border-color: #3fa0ff;
-  color: #ffffff;
-  box-shadow: 0 2px 10px rgba(37, 137, 255, 0.35);
+  background: #00C4B4;
+  border-color: #2CEAD9;
+  color: #041d1f;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(0, 196, 180, 0.35);
 }
 
 /* iOS-style Switch List matching Reference Video */
@@ -4455,7 +4468,7 @@ body.flood-sim-active #map-hud-bottom {
   transition: transform 150ms ease;
 }
 .sim-switch input:checked + i {
-  background: #2589ff;
+  background: #00C4B4;
 }
 .sim-switch input:checked + i::after {
   transform: translateX(14px);
@@ -4481,7 +4494,7 @@ body.flood-sim-active #map-hud-bottom {
 }
 .sim-slider-row input[type="range"] {
   width: 100%;
-  accent-color: #2589ff;
+  accent-color: #00C4B4;
   height: 4px;
   cursor: pointer;
 }
@@ -4524,13 +4537,13 @@ body.flood-sim-active #map-hud-bottom {
   right: 16px;
   width: 242px;
   z-index: 28;
-  background: rgba(16, 22, 29, 0.92);
+  background: rgba(11, 27, 30, 0.90);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 12px;
+  border: 1px solid rgba(0, 196, 180, 0.30);
+  border-radius: 14px;
   padding: 10px 12px;
-  color: #edf4fc;
+  color: #edf8f8;
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
 }
 .sim-insp-head {
@@ -4585,25 +4598,25 @@ body.flood-sim-active #map-hud-bottom {
   background: #47a3ff;
 }
 
-/* Bottom Floating Flood Animation Console (Zero-Overlap Spatial Layout) */
+/* Bottom Floating Flood Animation Console (Zero-Overlap + PLANET Aqua-Teal Theme) */
 .sim-timeline {
   position: fixed;
-  left: 284px;
+  left: 280px;
   right: 16px;
   bottom: 16px;
   transform: none;
   width: auto;
-  max-width: 960px;
+  max-width: 980px;
   margin: 0 auto;
   z-index: 29;
-  background: rgba(15, 21, 28, 0.92);
+  background: rgba(11, 27, 30, 0.90);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(0, 196, 180, 0.28);
   border-radius: 14px;
   padding: 8px 12px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
-  color: #edf4fc;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
+  color: #edf8f8;
 }
 
 .sim-extra-charts {
@@ -4617,7 +4630,7 @@ body.flood-sim-active #map-hud-bottom {
 
 .sim-dock-main {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
+  grid-template-columns: 1.6fr 1fr;
   gap: 12px;
   align-items: stretch;
 }
@@ -4627,13 +4640,15 @@ body.flood-sim-active #map-hud-bottom {
   flex-direction: column;
   gap: 5px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .sim-dock-top-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .sim-play-circle {
@@ -4641,15 +4656,15 @@ body.flood-sim-active #map-hud-bottom {
   height: 30px;
   border-radius: 50%;
   border: none;
-  background: #2589ff;
-  color: #ffffff;
+  background: #00C4B4;
+  color: #041d1f;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 14px rgba(37, 137, 255, 0.5);
+  box-shadow: 0 0 14px rgba(0, 196, 180, 0.45);
   flex-shrink: 0;
 }
 
@@ -4696,11 +4711,11 @@ body.flood-sim-active #map-hud-bottom {
 .sim-speed-select {
   font-size: 10px;
   font-weight: 600;
-  padding: 3px 7px;
+  padding: 3px 6px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  background: #1b232d;
-  color: #d7e5f4;
+  border: 1px solid rgba(0, 196, 180, 0.25);
+  background: rgba(18, 40, 44, 0.85);
+  color: #d7f2f2;
   cursor: pointer;
 }
 

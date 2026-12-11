@@ -11,7 +11,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261211-09" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261211-11" />
 </head>
 
 <body>
@@ -970,7 +970,10 @@
         <span class="sim-sec-title">FLOOD VISUALIZATION</span>
         <span class="sim-demo-badge">DEMO SIMULATION MODE</span>
       </div>
-      <button id="btn-sim-exit" class="sim-close-btn" type="button" title="Exit Flood Simulation Mode">✕</button>
+      <div class="sim-panel-head-actions">
+        <button id="btn-sim-collapse" class="sim-close-btn" type="button" title="Collapse or expand panel">−</button>
+        <button id="btn-sim-exit" class="sim-close-btn" type="button" title="Exit Flood Simulation Mode">✕</button>
+      </div>
     </div>
 
     <div class="sim-panel-scroll">
@@ -1124,9 +1127,9 @@
             <strong id="sim-time-current">0:00</strong>
             <span id="sim-time-total">Total 8:00</span>
           </div>
-          <div class="sim-metric-cell"><span>Flooded Area</span><strong id="sim-stat-area">0.0 ha</strong></div>
-          <div class="sim-metric-cell"><span>Max Depth</span><strong id="sim-stat-depth">0.00 m</strong></div>
-          <div class="sim-metric-cell"><span>Water on Surface</span><strong id="sim-stat-vol">0 m³</strong></div>
+          <div class="sim-metric-cell"><span>Area</span><strong id="sim-stat-area">0.0 ha</strong></div>
+          <div class="sim-metric-cell"><span>Depth</span><strong id="sim-stat-depth">0.00 m</strong></div>
+          <div class="sim-metric-cell"><span>Volume</span><strong id="sim-stat-vol">0 m³</strong></div>
           <div class="sim-dock-actions">
             <button id="btn-sim-restart" type="button" class="sim-dock-btn" title="Restart">↺</button>
             <select id="sim-speed-select" class="sim-speed-select" aria-label="Playback speed">
@@ -1136,7 +1139,7 @@
               <option value="2">2x</option>
               <option value="4">4x</option>
             </select>
-            <button id="btn-sim-extra-graphs" type="button" class="sim-dock-btn">Depth/Vel</button>
+            <button id="btn-sim-extra-graphs" type="button" class="sim-dock-btn">Graphs</button>
           </div>
         </div>
         <canvas id="sim-tl-hyetograph" class="sim-hyetograph-canvas" title="Click or drag to scrub flood timeline"></canvas>
@@ -1158,8 +1161,8 @@
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="/static/js/flood_simulation.js?v=20261211-10"></script>
-  <script src="/static/js/app.js?v=20261211-10"></script>
+  <script src="/static/js/flood_simulation.js?v=20261211-11"></script>
+  <script src="/static/js/app.js?v=20261211-11"></script>
 </body>
 
 </html>

@@ -955,9 +955,9 @@
         (d) => `${Math.floor(d.timeMin / 60)}:${String(d.timeMin % 60).padStart(2, "0")}`
       );
       const configs = [
-        { id: "sim-chart-area", key: "floodedAreaHa", label: "Flooded Area (ha)", color: "#2b8cff" },
-        { id: "sim-chart-rain", key: "rainRate", label: "Rainfall (mm/hr)", color: "#19c3a5" },
-        { id: "sim-chart-depth", key: "maxDepthM", label: "Water Depth (m)", color: "#38bdf8" },
+        { id: "sim-chart-area", key: "floodedAreaHa", label: "Flooded Area (ha)", color: "#00c4b4" },
+        { id: "sim-chart-rain", key: "rainRate", label: "Rainfall (mm/hr)", color: "#38bdf8" },
+        { id: "sim-chart-depth", key: "maxDepthM", label: "Water Depth (m)", color: "#2dd4bf" },
         { id: "sim-chart-speed", key: "meanSpeedMs", label: "Velocity (m/s)", color: "#f7b955" },
       ];
 
@@ -1176,6 +1176,12 @@
 
       document.getElementById("btn-flood-sim")?.addEventListener("click", () => this.toggle());
       document.getElementById("btn-sim-exit")?.addEventListener("click", () => this.exit());
+      document.getElementById("btn-sim-collapse")?.addEventListener("click", (e) => {
+        const panel = document.getElementById("flood-sim-panel");
+        if (!panel) return;
+        const collapsed = panel.classList.toggle("is-collapsed");
+        e.currentTarget.textContent = collapsed ? "+" : "−";
+      });
 
       document.getElementById("btn-sim-play")?.addEventListener("click", () => this.setPlaying(!this.playing));
       document.getElementById("btn-sim-restart")?.addEventListener("click", () => {
