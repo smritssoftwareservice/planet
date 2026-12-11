@@ -11,7 +11,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261211-13" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261211-14" />
 </head>
 
 <body>
@@ -80,6 +80,16 @@
           <path d="M12 3v7m0 0-3-3m3 3 3-3" />
         </svg>
         <span>Flood Simulation</span>
+      </button>
+
+      <button id="btn-street-view" class="btn gx-nav-btn gx-nav-sv" type="button"
+        title="Open 360° Street View Panorama &amp; Road Explorer">
+        <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="5" r="2.5" />
+          <path d="M9 11a3 3 0 0 1 6 0v5h-2v5h-2v-5H9v-5Z" />
+        </svg>
+        <span>Street View</span>
       </button>
 
       <div class="dropdown-wrap" id="export-dropdown-wrap">
@@ -1159,10 +1169,27 @@
     </div>
   </section>
 
+  <!-- 360° Street View Panorama Overlay -->
+  <section id="street-view-overlay" class="sv-overlay" hidden aria-label="360° Street View Panorama">
+    <div class="sv-head">
+      <div class="sv-head-info">
+        <span class="sim-demo-badge">360° STREET VIEW</span>
+        <strong id="sv-location-label">Site Panorama</strong>
+        <small id="sv-coords-label">Click any blue road or spot on the map to jump</small>
+      </div>
+      <div class="sv-head-actions">
+        <button id="btn-sv-expand" class="sim-dock-btn" type="button" title="Toggle Split / Full View">Full</button>
+        <a id="sv-external-link" class="sim-dock-btn" href="#" target="_blank" rel="noopener noreferrer">Open Maps ↗</a>
+        <button id="btn-sv-close" class="sim-close-btn" type="button" title="Close Street View">✕</button>
+      </div>
+    </div>
+    <iframe id="street-view-iframe" class="sv-iframe" title="Google Street View Panorama" loading="lazy" allowfullscreen></iframe>
+  </section>
+
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="/static/js/flood_simulation.js?v=20261211-13"></script>
-  <script src="/static/js/app.js?v=20261211-13"></script>
+  <script src="/static/js/flood_simulation.js?v=20261211-14"></script>
+  <script src="/static/js/app.js?v=20261211-14"></script>
 </body>
 
 </html>

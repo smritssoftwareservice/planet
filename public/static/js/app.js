@@ -4160,6 +4160,110 @@ function bindUIEvents() {
   });
 }
 
+function initStreetViewMode() {
+  const btn = document.getElementById("btn-street-view");
+  const overlay = document.getElementById("street-view-overlay");
+  const iframe = document.getElementById("street-view-iframe");
+  const locEl = document.getElementById("sv-location-label");
+  const coordsEl = document.getElementById("sv-coords-label");
+  const extLink = document.getElementById("sv-external-link");
+  const expandBtn = document.getElementById("btn-sv-expand");
+  const closeBtn = document.getElementById("btn-sv-close");
+  if (!btn || !overlay || !iframe) return;
+
+  let svActive = false;
+  let svPin = null;
+
+  const setPanoramaAt = (lat, lon, label) => {
+    const la = Number(lat).toFixed(6);
+    const lo = Number(lon).toFixed(6);
+    iframe.src = `https://maps.google.com/maps?layer=c&cbll=${la},${lo}&cbp=12,0,0,0,0&output=svembed`;
+    if (extLink) {
+      extLink.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la},${lo}`;
+    }
+    if (locEl) locEl.textContent = label || "360° Street View";
+    if (coordsEl) coordsEl.textContent = `${la}, ${lo} · Click any road on map to jump`;
+    if (map && typeof maplibregl !== "undefined") {
+      if (!svPin) {
+        const dot = document.createElement("div");
+        dot.className = "sim-probe-pin";
+        svPin = new maplibregl.Marker({ element: dot }).setLngLat([lon, lat]).addTo(map);
+      } else {
+        svPin.setLngLat([lon, lat]);
+      }
+    }
+  };
+
+  const highlightStreetCorridors = async (show) => {
+    if (!map) return;
+    if (!show) {
+      if (map.getLayer("sv-roads-line")) map.removeLayer("sv-roads-line");
+      if (map.getSource("sv-roads-source")) map.removeSource("sv-roads-source");
+      return;
+    }
+    try {
+      const res = await fetch(`/data/layers/${state.activeSiteId || "site_1"}_urban.json`);
+      if (!res.ok) return;
+      const urban = await res.json();
+      if (!svActive) return;
+      if (!map.getSource("sv-roads-source")) {
+        map.addSource("sv-roads-source", { type: "geojson", data: urban.roads });
+      } else {
+        map.getSource("sv-roads-source").setData(urban.roads);
+      }
+      if (!map.getLayer("sv-roads-line")) {
+        map.addLayer({
+          id: "sv-roads-line",
+          type: "line",
+          source: "sv-roads-source",
+          paint: {
+            "line-color": "#1ea7ff",
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 2.2, 16, 4.5],
+            "line-opacity": 0.85,
+          },
+        });
+      }
+    } catch {}
+  };
+
+  const enterSV = async () => {
+    svActive = true;
+    btn.classList.add("active");
+    overlay.hidden = false;
+    const d = state.activeDetail || state.sites.find((s) => s.id === state.activeSiteId) || { lat: 13.18582, lon: 77.59558, name: "Site 1" };
+    setPanoramaAt(d.lat, d.lon, d.name || "Site Panorama");
+    await highlightStreetCorridors(true);
+  };
+
+  const exitSV = () => {
+    svActive = false;
+    btn.classList.remove("active");
+    overlay.hidden = true;
+    overlay.classList.remove("is-full");
+    if (expandBtn) expandBtn.textContent = "Full";
+    iframe.src = "about:blank";
+    if (svPin) {
+      svPin.remove();
+      svPin = null;
+    }
+    highlightStreetCorridors(false);
+  };
+
+  btn.addEventListener("click", () => (svActive ? exitSV() : enterSV()));
+  closeBtn?.addEventListener("click", exitSV);
+  expandBtn?.addEventListener("click", () => {
+    const isFull = overlay.classList.toggle("is-full");
+    expandBtn.textContent = isFull ? "Split" : "Full";
+  });
+
+  if (map) {
+    map.on("click", (e) => {
+      if (!svActive) return;
+      setPanoramaAt(e.lngLat.lat, e.lngLat.lng, `${state.activeDetail?.name || "Site"} — Street View`);
+    });
+  }
+}
+
 // Default closed drawer posture on initial load (open only when clicking Sites or Details)
 window.addEventListener("DOMContentLoaded", async () => {
   setLeftSidebarOpen(false);
@@ -4167,6 +4271,7 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   initMap();
   window.PlanetFloodSim?.init(map, () => state.activeSiteId);
+  initStreetViewMode();
   bindUIEvents();
   syncSurgeColorMotion(state.surgeM);
 
