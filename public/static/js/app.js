@@ -31,6 +31,10 @@ const state = {
     parcel: false,
     relief: false,
     hand: false,
+    lakeBuffers: false,
+    depressions: false,
+    impervious: false,
+    sponge: false,
   },
   geoData: {
     water: { type: "FeatureCollection", features: [] },
@@ -40,6 +44,10 @@ const state = {
     parcel: { type: "FeatureCollection", features: [] },
     connector: { type: "FeatureCollection", features: [] },
     draw: { type: "FeatureCollection", features: [] },
+    intelBuffers: { type: "FeatureCollection", features: [] },
+    intelDepressions: { type: "FeatureCollection", features: [] },
+    intelImpervious: { type: "FeatureCollection", features: [] },
+    intelSponge: { type: "FeatureCollection", features: [] },
     overlay: null,
   },
   drawing: false,
@@ -505,6 +513,10 @@ function syncAllLayerVisibilities() {
   setMapLayersVisibility(["buffers-line"], state.layers.buffers);
   setMapLayersVisibility(["parcel-fill", "parcel-outline"], state.layers.parcel);
   setMapLayersVisibility(["parcel-extrusion"], state.layers.parcel && state.is3D);
+  setMapLayersVisibility(["intel-buffers-fill", "intel-buffers-line"], state.layers.lakeBuffers);
+  setMapLayersVisibility(["intel-depressions-fill"], state.layers.depressions);
+  setMapLayersVisibility(["intel-impervious-fill"], state.layers.impervious);
+  setMapLayersVisibility(["intel-sponge-fill"], state.layers.sponge);
   if (map.getLayer("hillshade-3d")) {
     map.setPaintProperty("hillshade-3d", "hillshade-exaggeration", desiredHillshadeExaggeration());
   }
@@ -521,6 +533,22 @@ function bindLayerHoverEvents() {
     {
       layer: "water-fill",
       html: (p) => `<strong>${escapeHtml(p?.name || "Waterbody")}</strong><br/>Type: ${escapeHtml(p?.kind || "Lake")}`,
+    },
+    {
+      layer: "intel-buffers-fill",
+      html: (p) => `<strong>${escapeHtml(p?.label || "Statutory Flood Buffer")}</strong><br/>Source: OSM + DEM`,
+    },
+    {
+      layer: "intel-depressions-fill",
+      html: (p) => `<strong>${escapeHtml(p?.label || "Depression Sink")}</strong><br/>Waterlogging risk pocket`,
+    },
+    {
+      layer: "intel-impervious-fill",
+      html: (p) => `<strong>${escapeHtml(p?.name || "Built-up Zone")}</strong><br/>High-runoff surface (${escapeHtml(p?.class || "urban")})`,
+    },
+    {
+      layer: "intel-sponge-fill",
+      html: (p) => `<strong>${escapeHtml(p?.name || "Green Sponge")}</strong><br/>Pervious absorption (${escapeHtml(p?.class || "natural")})`,
     },
     {
       layer: "water-line",
@@ -624,6 +652,72 @@ function syncTerrainAndLayers() {
   ensureGeoSource("parcel-source", state.geoData.parcel);
   ensureGeoSource("connector-source", state.geoData.connector);
   ensureGeoSource("draw-source", state.geoData.draw);
+  ensureGeoSource("intel-buffers-source", state.geoData.intelBuffers);
+  ensureGeoSource("intel-depressions-source", state.geoData.intelDepressions);
+  ensureGeoSource("intel-impervious-source", state.geoData.intelImpervious);
+  ensureGeoSource("intel-sponge-source", state.geoData.intelSponge);
+
+  if (!map.getLayer("intel-sponge-fill")) {
+    map.addLayer({
+      id: "intel-sponge-fill",
+      type: "fill",
+      source: "intel-sponge-source",
+      paint: { "fill-color": "#10b981", "fill-opacity": 0.24 },
+    });
+  }
+  if (!map.getLayer("intel-impervious-fill")) {
+    map.addLayer({
+      id: "intel-impervious-fill",
+      type: "fill",
+      source: "intel-impervious-source",
+      paint: { "fill-color": "#f97316", "fill-opacity": 0.22 },
+    });
+  }
+  if (!map.getLayer("intel-depressions-fill")) {
+    map.addLayer({
+      id: "intel-depressions-fill",
+      type: "fill",
+      source: "intel-depressions-source",
+      paint: { "fill-color": "#a855f7", "fill-opacity": 0.34 },
+    });
+  }
+  if (!map.getLayer("intel-buffers-fill")) {
+    map.addLayer({
+      id: "intel-buffers-fill",
+      type: "fill",
+      source: "intel-buffers-source",
+      paint: {
+        "fill-color": [
+          "match",
+          ["get", "zone"],
+          "lake_30m", "#ef4444",
+          "lake_75m", "#f59e0b",
+          "drain_25m", "#06b6d4",
+          "#38bdf8",
+        ],
+        "fill-opacity": 0.22,
+      },
+    });
+  }
+  if (!map.getLayer("intel-buffers-line")) {
+    map.addLayer({
+      id: "intel-buffers-line",
+      type: "line",
+      source: "intel-buffers-source",
+      paint: {
+        "line-color": [
+          "match",
+          ["get", "zone"],
+          "lake_30m", "#f87171",
+          "lake_75m", "#fbbf24",
+          "drain_25m", "#22d3ee",
+          "#38bdf8",
+        ],
+        "line-width": 1.6,
+        "line-dasharray": [4, 3],
+      },
+    });
+  }
 
   if (!map.getLayer("water-fill")) {
     map.addLayer({
@@ -1186,6 +1280,9 @@ async function selectSite(siteId, flyTo = true) {
   state.activeSiteId = siteId;
   state.portfolioMode = false;
   window.PlanetFloodSim?.onSiteChanged(siteId);
+  if (state.layers.lakeBuffers || state.layers.depressions || state.layers.impervious || state.layers.sponge) {
+    window.__ensureFreeFloodIntelLoaded?.(siteId);
+  }
   document.getElementById("btn-portfolio-view")?.classList.remove("active");
   renderQuickSitePills();
   renderSiteCards();
@@ -3561,6 +3658,42 @@ function bindUIEvents() {
       }
     });
   }
+  const intelCache = new Map();
+  async function ensureFreeFloodIntelLoaded(siteId) {
+    if (!siteId) return;
+    if (!intelCache.has(siteId)) {
+      try {
+        const res = await fetch(`/data/layers/${siteId}_flood_intel.json`);
+        if (res.ok) intelCache.set(siteId, await res.json());
+      } catch {}
+    }
+    const intel = intelCache.get(siteId);
+    if (!intel) return;
+    state.geoData.intelBuffers = intel.buffers || EMPTY_FC;
+    state.geoData.intelDepressions = intel.depressions || EMPTY_FC;
+    state.geoData.intelImpervious = intel.impervious || EMPTY_FC;
+    state.geoData.intelSponge = intel.sponge || EMPTY_FC;
+    map?.getSource("intel-buffers-source")?.setData(state.geoData.intelBuffers);
+    map?.getSource("intel-depressions-source")?.setData(state.geoData.intelDepressions);
+    map?.getSource("intel-impervious-source")?.setData(state.geoData.intelImpervious);
+    map?.getSource("intel-sponge-source")?.setData(state.geoData.intelSponge);
+  }
+  window.__ensureFreeFloodIntelLoaded = ensureFreeFloodIntelLoaded;
+  [
+    ["lyr-lake-buffers", "lakeBuffers"],
+    ["lyr-depressions", "depressions"],
+    ["lyr-impervious", "impervious"],
+    ["lyr-sponge", "sponge"],
+  ].forEach(([elId, key]) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.checked = Boolean(state.layers[key]);
+    el.addEventListener("change", async (e) => {
+      state.layers[key] = e.target.checked;
+      if (e.target.checked) await ensureFreeFloodIntelLoaded(state.activeSiteId);
+      syncAllLayerVisibilities();
+    });
+  });
   const lyrRelief = document.getElementById("lyr-relief");
   if (lyrRelief) {
     lyrRelief.checked = Boolean(state.layers.relief);
