@@ -4439,13 +4439,13 @@ body.city-explorer-active #golfx-hud-left {
   z-index: 28;
   display: flex;
   flex-direction: column;
-  background: rgba(11, 27, 30, 0.88);
+  background: rgba(13, 34, 38, 0.94);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(0, 196, 180, 0.28);
+  border: 1px solid rgba(0, 212, 194, 0.40);
   border-radius: 14px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
-  color: #e6f5f5;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+  color: #ffffff;
   overflow: hidden;
 }
 .sim-panel.is-collapsed {
@@ -4613,11 +4613,11 @@ body.city-explorer-active #golfx-hud-left {
 }
 
 .sim-pill.active {
-  background: #00C4B4;
-  border-color: #4ef5e6;
-  color: #03181a;
-  font-weight: 700;
-  box-shadow: 0 2px 10px rgba(0, 196, 180, 0.40);
+  background: #00d9c6;
+  border-color: #6ffaf0;
+  color: #021719;
+  font-weight: 800;
+  box-shadow: 0 2px 12px rgba(0, 217, 198, 0.45);
 }
 
 /* iOS-style Switch List matching Reference Video */
@@ -4633,7 +4633,7 @@ body.city-explorer-active #golfx-hud-left {
   justify-content: space-between;
   font-size: 11px;
   font-weight: 500;
-  color: #e2f3f3;
+  color: #ffffff;
   cursor: pointer;
 }
 
