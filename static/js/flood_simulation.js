@@ -141,41 +141,14 @@
         this.addedLayers.add("sim-water-layer");
       }
 
-      if (!this.map.getSource("sim-particles-source")) {
-        this.map.addSource("sim-particles-source", {
-          type: "geojson",
-          data: emptyParticleFc,
-        });
-        this.addedSources.add("sim-particles-source");
-      } else {
-        this.map.getSource("sim-particles-source").setData(emptyParticleFc);
-      }
-
-      if (!this.map.getLayer("sim-particle-layer")) {
-        this.map.addLayer(
-          {
-            id: "sim-particle-layer",
-            type: "line",
-            source: "sim-particles-source",
-            layout: { "line-cap": "round", "line-join": "round" },
-            paint: {
-              "line-color": ["get", "color"],
-              "line-width": [
-                "interpolate",
-                ["linear"],
-                ["zoom"],
-                12, ["*", ["get", "width"], 0.8],
-                15, ["*", ["get", "width"], 1.3],
-                17, ["*", ["get", "width"], 1.9],
-              ],
-              "line-blur": 0.65,
-              "line-opacity": ["get", "alpha"],
-            },
-          },
-          beforeId
-        );
+      if (!this.map.getLayer("sim-particle-layer") && this.customParticleLayer) {
+        this.map.addLayer(this.customParticleLayer, beforeId);
         this.addedLayers.add("sim-particle-layer");
       }
+    }
+
+    setCustomParticleLayer(layerDef) {
+      this.customParticleLayer = layerDef;
     }
 
     updateWaterGeoJSON(fc, vizMode) {
@@ -484,9 +457,9 @@
       const dy = (n - s) / (N - 1);
       const features = [];
 
-      for (let y = 0; y < N; y += 2) {
+      for (let y = 0; y < N; y += 3) {
         const lat = n - y * dy;
-        for (let x = 0; x < N; x += 2) {
+        for (let x = 0; x < N; x += 3) {
           const i = y * N + x;
           const d = vizMode === "max_depth" ? this.maxDepth[i] : this.currentDepth[i];
           if (d <= 0.06) continue;
@@ -533,11 +506,21 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. FloodParticleSystem — Curved tapered Windy-style streamlines
+     3. FloodParticleSystem — Pure WebGL 60 FPS Curved Streamlines (Zero Worker Lag)
      ------------------------------------------------------------------------ */
+  function lonLatToMercatorX(lon) {
+    return (lon + 180.0) / 360.0;
+  }
+  function lonLatToMercatorY(lat) {
+    const sin = Math.sin((lat * Math.PI) / 180.0);
+    const y = 0.5 - (0.25 * Math.log((1 + sin) / (1 - sin))) / Math.PI;
+    return clamp(y, 0.0, 1.0);
+  }
+
   class FloodParticleSystem {
     constructor(count = 320) {
       this.count = count;
+      this.maxTrail = 7;
       this.particles = [];
       for (let i = 0; i < count; i++) {
         this.particles.push({
@@ -547,7 +530,11 @@
           life: Math.random(),
         });
       }
+      // 6 floats per vertex: mx, my, r, g, b, a; up to (maxTrail-1)*2 vertices per particle
+      this.vertexData = new Float32Array(count * (this.maxTrail - 1) * 2 * 6);
+      this.vertexCount = 0;
       this.emptyFC = { type: "FeatureCollection", features: [] };
+      this.enabled = true;
     }
 
     clear() {
@@ -555,6 +542,7 @@
         pt.life = 0;
         pt.trail = [];
       });
+      this.vertexCount = 0;
     }
 
     _sampleVel(g, xNorm, yNorm) {
@@ -582,15 +570,21 @@
       return [vx, vy];
     }
 
-    updateGeoJSON(renderer, enabled, dtSec, flowSpeedScale = 1.0) {
-      if (!enabled || !renderer.grid) return this.emptyFC;
+    stepAndBuildBuffer(renderer, enabled, dtSec, flowSpeedScale = 1.0) {
+      this.enabled = enabled;
+      if (!enabled || !renderer.grid) {
+        this.vertexCount = 0;
+        return;
+      }
 
       const g = renderer.grid;
       const N = g.grid_size;
       const [w, s, e, n] = g.bounds;
       const depthArr = renderer.currentDepth;
       const spdArr = renderer.currentSpeed;
-      const features = [];
+
+      let ptr = 0;
+      let vCount = 0;
 
       for (let i = 0; i < this.count; i++) {
         const pt = this.particles[i];
@@ -602,7 +596,9 @@
         if (d < 0.06 || pt.life <= 0) {
           pt.x = Math.random();
           pt.y = Math.random();
-          pt.trail = [[w + pt.x * (e - w), n - pt.y * (n - s)]];
+          const lon = w + pt.x * (e - w);
+          const lat = n - pt.y * (n - s);
+          pt.trail = [[lonLatToMercatorX(lon), lonLatToMercatorY(lat)]];
           pt.life = 0.45 + Math.random() * 0.75;
           continue;
         }
@@ -621,44 +617,122 @@
           continue;
         }
 
-        pt.trail.push([w + pt.x * (e - w), n - pt.y * (n - s)]);
-        if (pt.trail.length > 7) pt.trail.shift();
+        const lon = w + pt.x * (e - w);
+        const lat = n - pt.y * (n - s);
+        pt.trail.push([lonLatToMercatorX(lon), lonLatToMercatorY(lat)]);
+        if (pt.trail.length > this.maxTrail) pt.trail.shift();
 
-        if (pt.trail.length < 3) continue;
+        const tLen = pt.trail.length;
+        if (tLen < 2) continue;
 
-        const baseAlpha = clamp(Math.sin(pt.life * Math.PI) * 0.92, 0.2, 0.94);
-        const mid = Math.floor(pt.trail.length / 2);
+        const baseAlpha = clamp(Math.sin(pt.life * Math.PI) * 0.92, 0.2, 0.95);
+        const isFast = spd > 0.85;
+        const cr = isFast ? 0.95 : 0.62;
+        const cg = isFast ? 0.99 : 0.90;
+        const cb = 1.0;
 
-        // Soft curved tail
-        features.push({
-          type: "Feature",
-          properties: {
-            alpha: Number((baseAlpha * 0.36).toFixed(2)),
-            width: 1.1,
-            color: "#8ce0ff",
-          },
-          geometry: {
-            type: "LineString",
-            coordinates: pt.trail.slice(0, mid + 1),
-          },
-        });
+        for (let k = 0; k < tLen - 1; k++) {
+          const p0 = pt.trail[k];
+          const p1 = pt.trail[k + 1];
+          const a0 = baseAlpha * ((k + 0.5) / tLen);
+          const a1 = baseAlpha * ((k + 1.5) / tLen);
 
-        // Bright curved leading ribbon
-        features.push({
-          type: "Feature",
-          properties: {
-            alpha: Number((baseAlpha * 0.88).toFixed(2)),
-            width: 1.9,
-            color: spd > 0.85 ? "#ffffff" : "#baf0ff",
-          },
-          geometry: {
-            type: "LineString",
-            coordinates: pt.trail.slice(mid),
-          },
-        });
+          this.vertexData[ptr++] = p0[0];
+          this.vertexData[ptr++] = p0[1];
+          this.vertexData[ptr++] = cr;
+          this.vertexData[ptr++] = cg;
+          this.vertexData[ptr++] = cb;
+          this.vertexData[ptr++] = a0;
+
+          this.vertexData[ptr++] = p1[0];
+          this.vertexData[ptr++] = p1[1];
+          this.vertexData[ptr++] = cr;
+          this.vertexData[ptr++] = cg;
+          this.vertexData[ptr++] = cb;
+          this.vertexData[ptr++] = a1;
+
+          vCount += 2;
+        }
       }
 
-      return { type: "FeatureCollection", features };
+      this.vertexCount = vCount;
+    }
+
+    createCustomLayer() {
+      const self = this;
+      let program = null;
+      let buffer = null;
+      let aPos = -1;
+      let aColor = -1;
+      let aAlpha = -1;
+      let uMatrix = null;
+
+      return {
+        id: "sim-particle-layer",
+        type: "custom",
+        renderingMode: "2d",
+        onAdd(map, gl) {
+          const vsSrc = `
+            uniform mat4 u_matrix;
+            attribute vec2 a_pos;
+            attribute vec3 a_color;
+            attribute float a_alpha;
+            varying vec3 v_color;
+            varying float v_alpha;
+            void main() {
+              gl_Position = u_matrix * vec4(a_pos, 0.0, 1.0);
+              v_color = a_color;
+              v_alpha = a_alpha;
+            }
+          `;
+          const fsSrc = `
+            precision mediump float;
+            varying vec3 v_color;
+            varying float v_alpha;
+            void main() {
+              gl_FragColor = vec4(v_color * v_alpha, v_alpha);
+            }
+          `;
+          const compile = (type, src) => {
+            const sh = gl.createShader(type);
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            return sh;
+          };
+          program = gl.createProgram();
+          gl.attachShader(program, compile(gl.VERTEX_SHADER, vsSrc));
+          gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fsSrc));
+          gl.linkProgram(program);
+
+          aPos = gl.getAttribLocation(program, "a_pos");
+          aColor = gl.getAttribLocation(program, "a_color");
+          aAlpha = gl.getAttribLocation(program, "a_alpha");
+          uMatrix = gl.getUniformLocation(program, "u_matrix");
+          buffer = gl.createBuffer();
+        },
+        render(gl, matrix) {
+          if (!self.enabled || self.vertexCount === 0 || !program) return;
+          gl.useProgram(program);
+          gl.uniformMatrix4fv(uMatrix, false, matrix);
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+          gl.bufferData(
+            gl.ARRAY_BUFFER,
+            self.vertexData.subarray(0, self.vertexCount * 6),
+            gl.DYNAMIC_DRAW
+          );
+          const stride = 24;
+          gl.enableVertexAttribArray(aPos);
+          gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, stride, 0);
+          gl.enableVertexAttribArray(aColor);
+          gl.vertexAttribPointer(aColor, 3, gl.FLOAT, false, stride, 8);
+          gl.enableVertexAttribArray(aAlpha);
+          gl.vertexAttribPointer(aAlpha, 1, gl.FLOAT, false, stride, 20);
+
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.drawArrays(gl.LINES, 0, self.vertexCount);
+        },
+      };
     }
   }
 
@@ -1023,6 +1097,7 @@
       this.map = mapInstance;
       this.getActiveSiteIdFn = getActiveSiteIdFn;
       this.layerCtrl = new FloodLayerController(this.map);
+      this.layerCtrl.setCustomParticleLayer(this.particles.createCustomLayer());
       this.cameraCtrl = new FloodCameraController(this.map);
       this.inspector = new FloodInspector(this.renderer, this.map);
       this._bindUI();
@@ -1279,7 +1354,7 @@
       this.analytics.initOrUpdate(series);
     }
 
-    _syncSimulationAtTime() {
+    _syncSimulationAtTime(forceCharts = true) {
       const stats = this.renderer.computeStep(this.tNorm, this.params, false);
       const totalMin = stats.totalMin;
       const fmtTime = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
@@ -1300,8 +1375,10 @@
       );
       this.layerCtrl?.updateBuildingExposure(this.layersState.buildingExposure, stats.stageHandM);
       this.inspector?.update(totalMin);
-      this.analytics.highlightTime(this.tNorm, this.renderer.timelineSeries);
-      this._forceWaterRefresh = true;
+      if (forceCharts) {
+        this.analytics.highlightTime(this.tNorm, this.renderer.timelineSeries);
+        this._forceWaterRefresh = true;
+      }
     }
 
     _syncLayerToggles() {
@@ -1324,38 +1401,43 @@
       if (this._rafId) cancelAnimationFrame(this._rafId);
       this._lastTs = performance.now();
       this._lastWaterUpload = 0;
-      this._lastParticleUpload = 0;
+      this._lastUiSync = 0;
+      this._lastChartSync = 0;
       const tick = (now) => {
         if (!this.active) return;
-        const dtSec = Math.min(0.08, (now - this._lastTs) / 1000);
+        const dtSec = Math.min(0.05, (now - this._lastTs) / 1000);
         this._lastTs = now;
         this._phaseSec += dtSec;
 
         if (this.playing) {
           this.tNorm += dtSec * 0.045 * this.speed;
           if (this.tNorm > 1.0) this.tNorm = 0.0;
-          this._syncSimulationAtTime();
+
+          if (now - this._lastUiSync >= 95) {
+            this._lastUiSync = now;
+            const updateCharts = now - this._lastChartSync >= 260;
+            if (updateCharts) this._lastChartSync = now;
+            this._syncSimulationAtTime(updateCharts);
+          }
         }
 
-        if (this._forceWaterRefresh || now - this._lastWaterUpload >= 110) {
+        if (this._forceWaterRefresh || now - this._lastWaterUpload >= 280) {
           this._forceWaterRefresh = false;
           this._lastWaterUpload = now;
           const waterFc = this.renderer.buildWaterGeoJSON(this.vizMode, this.layersState);
           this.layerCtrl?.updateWaterGeoJSON(waterFc, this.vizMode);
         }
 
-        if (now - this._lastParticleUpload >= 42) {
-          this._lastParticleUpload = now;
-          const fc = this.particles.updateGeoJSON(
-            this.renderer,
-            this.layersState.flowDirection,
-            0.045,
-            this.flowSpeedScale
-          );
-          this.layerCtrl?.updateParticlesGeoJSON(fc);
-        }
-
+        // Pure WebGL 60 FPS GPU particle streamlines (zero GeoJSON Worker overhead)
+        this.particles.stepAndBuildBuffer(
+          this.renderer,
+          this.layersState.flowDirection,
+          dtSec,
+          this.flowSpeedScale
+        );
         this.cameraCtrl?.tickAutoTrack(dtSec);
+        this.map?.triggerRepaint();
+
         this._rafId = requestAnimationFrame(tick);
       };
       this._rafId = requestAnimationFrame(tick);
