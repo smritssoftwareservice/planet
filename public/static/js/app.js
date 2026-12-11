@@ -139,7 +139,7 @@ const BASEMAPS = {
   },
   f4map: {
     type: "styleUrl",
-    styleUrl: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+    styleUrl: "https://tiles.openfreemap.org/styles/liberty",
   },
 };
 
@@ -907,33 +907,13 @@ function syncTerrainAndLayers() {
 const f4mapUrbanCache = new Map();
 async function syncF4Map3DLayer(siteId) {
   if (!map || state.basemap !== "f4map") return;
-  const sid = siteId || "site_1";
   try {
-    if (!f4mapUrbanCache.has(sid)) {
-      const res = await fetch(`/data/layers/${sid}_urban.json`);
-      if (res.ok) f4mapUrbanCache.set(sid, await res.json());
-    }
-    const urban = f4mapUrbanCache.get(sid);
-    if (!urban || state.basemap !== "f4map") return;
-    if (!map.getSource("f4map-buildings")) {
-      map.addSource("f4map-buildings", { type: "geojson", data: urban.buildings });
-    } else {
-      map.getSource("f4map-buildings").setData(urban.buildings);
-    }
-    if (!map.getLayer("f4map-buildings-3d")) {
-      map.addLayer({
-        id: "f4map-buildings-3d",
-        type: "fill-extrusion",
-        source: "f4map-buildings",
-        paint: {
-          "fill-extrusion-color": "#ebe4d6",
-          "fill-extrusion-height": ["coalesce", ["get", "height"], 8],
-          "fill-extrusion-base": 0,
-          "fill-extrusion-opacity": 0.94,
-          "fill-extrusion-vertical-gradient": true,
-        },
-      });
-    }
+    map.setLight({
+      anchor: "viewport",
+      color: "#fff8eb",
+      intensity: 0.48,
+      position: [1.5, 135, 35],
+    });
   } catch {}
 }
 
@@ -1043,7 +1023,7 @@ function applyBasemap(key) {
       syncTerrainAndLayers();
     }
     if (key === "f4map") {
-      map.easeTo({ pitch: 56, zoom: Math.max(map.getZoom(), 15.8), duration: 700 });
+      map.easeTo({ pitch: 60, zoom: Math.max(map.getZoom(), 16.5), bearing: -15, duration: 750 });
     }
   });
 }
