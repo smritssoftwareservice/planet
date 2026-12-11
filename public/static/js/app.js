@@ -3618,7 +3618,20 @@ function bindUIEvents() {
   });
 
   // Basemap & Overlay toggles
-  document.getElementById("basemap-select").addEventListener("change", (e) => applyBasemap(e.target.value));
+  const basemapSel = document.getElementById("basemap-select");
+  const lyr3dMap = document.getElementById("lyr-3d-map");
+  basemapSel.addEventListener("change", (e) => {
+    applyBasemap(e.target.value);
+    if (lyr3dMap) lyr3dMap.checked = e.target.value === "f4map";
+  });
+  if (lyr3dMap) {
+    lyr3dMap.checked = state.basemap === "f4map";
+    lyr3dMap.addEventListener("change", (e) => {
+      const targetKey = e.target.checked ? "f4map" : "satellite";
+      basemapSel.value = targetKey;
+      applyBasemap(targetKey);
+    });
+  }
   document.getElementById("contour-interval-select").addEventListener("change", async (e) => {
     state.contourInterval = parseFloat(e.target.value);
     try {
