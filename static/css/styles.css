@@ -4483,10 +4483,10 @@ body.city-explorer-active #golfx-hud-left {
 }
 
 .sim-sec-title {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 11.5px;
+  font-weight: 800;
   letter-spacing: 0.06em;
-  color: #d6e2ef;
+  color: #ffffff;
 }
 
 .sim-demo-badge {
@@ -4548,7 +4548,7 @@ body.city-explorer-active #golfx-hud-left {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.07em;
-  color: #8b9eb3;
+  color: #7ee8df;
   margin-bottom: 6px;
 }
 
@@ -4598,11 +4598,11 @@ body.city-explorer-active #golfx-hud-left {
   text-align: center;
   font-size: 10.5px;
   font-weight: 600;
-  padding: 5px 8px;
+  padding: 6px 8px;
   border-radius: 8px;
-  border: 1px solid rgba(0, 196, 180, 0.22);
-  background: rgba(16, 38, 42, 0.92);
-  color: #dff4f4;
+  border: 1px solid rgba(0, 196, 180, 0.30);
+  background: rgba(16, 42, 46, 0.95);
+  color: #f0fafa;
   cursor: pointer;
   transition: all 140ms ease;
 }
