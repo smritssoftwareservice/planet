@@ -11,7 +11,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261211-15" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261211-20" />
 </head>
 
 <body>
@@ -503,7 +503,7 @@
               <option value="hybrid">8K Google Hybrid (Satellite + Roads &amp; Labels)</option>
               <option value="clarity">8K Esri Clarity (Sub-Meter Photography)</option>
               <option value="osm">OpenStreetMap Standard (Free Street Map)</option>
-              <option value="f4map">3D Map</option>
+              <option value="f4map">3D City Explorer</option>
               <option value="topo">Topographic Relief (OpenTopoMap)</option>
               <option value="dark">Night Ops Dark Map (CartoDB)</option>
               <option value="light">Clean Light Map (CartoDB)</option>
@@ -527,7 +527,7 @@
             <label class="layer-toggle"><input type="checkbox" id="lyr-buffers" checked /><span>Setback
                 Rings</span></label>
             <label class="layer-toggle"><input type="checkbox" id="lyr-relief" /><span>Terrain Shade</span></label>
-            <label class="layer-toggle"><input type="checkbox" id="lyr-3d-map" /><span>3D Map</span></label>
+            <label class="layer-toggle"><input type="checkbox" id="lyr-3d-map" /><span>3D City Explorer</span></label>
             <label class="layer-toggle layer-toggle-wide"><input type="checkbox" id="lyr-hand" /><span>Flood Risk
                 Heatmap (HAND)</span></label>
           </div>
@@ -1186,10 +1186,95 @@
     <iframe id="street-view-iframe" class="sv-iframe" title="Google Street View Panorama" loading="lazy" allowfullscreen></iframe>
   </section>
 
+  <!-- 3D CITY EXPLORER PANEL & BUILDING INSPECTOR -->
+  <aside id="city-explorer-panel" class="sim-panel" hidden aria-label="3D City Explorer Controls">
+    <div class="sim-panel-head">
+      <div class="sim-panel-head-left">
+        <span class="sim-sec-title">3D CITY EXPLORER</span>
+        <span class="sim-demo-badge">OSM + DEM · FREE</span>
+      </div>
+      <div class="sim-panel-head-actions">
+        <button id="btn-city-collapse" class="sim-close-btn" type="button" title="Collapse or expand">−</button>
+        <button id="btn-city-exit" class="sim-close-btn" type="button" title="Exit 3D City Explorer">✕</button>
+      </div>
+    </div>
+
+    <div class="sim-panel-scroll">
+      <section class="sim-sec">
+        <div class="sim-sec-label">TEST LOCATION (YELAHANKA z17)</div>
+        <button id="btn-city-test-loc" type="button" class="sim-pill active" style="width:100%;">
+          Jump to 13.1114, 77.6026 (z17)
+        </button>
+      </section>
+
+      <section class="sim-sec">
+        <div class="sim-sec-label">LIGHTING PRESETS</div>
+        <div class="sim-chip-grid">
+          <button type="button" class="sim-pill city-light-btn active" data-light="daylight">Daylight</button>
+          <button type="button" class="sim-pill city-light-btn" data-light="golden">Golden Hour</button>
+          <button type="button" class="sim-pill city-light-btn" data-light="sunset">Sunset</button>
+          <button type="button" class="sim-pill city-light-btn" data-light="night">Night Mode</button>
+        </div>
+      </section>
+
+      <section class="sim-sec">
+        <div class="sim-sec-label">CAMERA PRESETS</div>
+        <div class="sim-chip-grid">
+          <button type="button" class="sim-pill city-cam-btn" data-cam="topdown">Top-Down</button>
+          <button type="button" class="sim-pill city-cam-btn active" data-cam="isometric">Isometric</button>
+          <button type="button" class="sim-pill city-cam-btn" data-cam="street">Street-Level</button>
+          <button type="button" class="sim-pill city-cam-btn" data-cam="building">Building Zoom</button>
+          <button type="button" class="sim-pill city-cam-btn" data-cam="orbit">360° Orbit</button>
+        </div>
+      </section>
+
+      <section class="sim-sec">
+        <div class="sim-sec-label">3D CITY LAYERS</div>
+        <div class="sim-switch-list">
+          <label class="sim-switch-row"><span>3D Buildings</span><span class="sim-switch"><input type="checkbox" data-city-layer="buildings3d" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Building Heights</span><span class="sim-switch"><input type="checkbox" data-city-layer="buildingHeights"><i></i></span></label>
+          <label class="sim-switch-row"><span>Building Footprints</span><span class="sim-switch"><input type="checkbox" data-city-layer="buildingFootprints" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Rooftops</span><span class="sim-switch"><input type="checkbox" data-city-layer="rooftops" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Roads</span><span class="sim-switch"><input type="checkbox" data-city-layer="roads" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Bridges</span><span class="sim-switch"><input type="checkbox" data-city-layer="bridges" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Railway</span><span class="sim-switch"><input type="checkbox" data-city-layer="railway" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Trees</span><span class="sim-switch"><input type="checkbox" data-city-layer="trees" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Parks</span><span class="sim-switch"><input type="checkbox" data-city-layer="parks" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Water Bodies</span><span class="sim-switch"><input type="checkbox" data-city-layer="waterBodies" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Terrain</span><span class="sim-switch"><input type="checkbox" data-city-layer="terrain" checked><i></i></span></label>
+          <label class="sim-switch-row"><span>Contours</span><span class="sim-switch"><input type="checkbox" data-city-layer="contours"><i></i></span></label>
+          <label class="sim-switch-row"><span>Land Use</span><span class="sim-switch"><input type="checkbox" data-city-layer="landuse" checked><i></i></span></label>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Building Information Inspector -->
+  <div id="city-building-inspector" class="sim-inspector" hidden>
+    <div class="sim-insp-head">
+      <h4 id="city-bldg-name">Mapped Structure</h4>
+      <button id="btn-bldg-insp-close" class="sim-close-btn" type="button">✕</button>
+    </div>
+    <div class="sim-insp-table">
+      <div class="sim-insp-row"><span>Type</span><strong id="city-bldg-type">—</strong></div>
+      <div class="sim-insp-row"><span>Height</span><strong id="city-bldg-height">—</strong></div>
+      <div class="sim-insp-row"><span>Floors</span><strong id="city-bldg-floors">—</strong></div>
+      <div class="sim-insp-row"><span>Roof Type</span><strong id="city-bldg-roof">—</strong></div>
+      <div class="sim-insp-row"><span>Material</span><strong id="city-bldg-mat">—</strong></div>
+      <div class="sim-insp-row"><span>Ground Elev</span><strong id="city-bldg-elev">—</strong></div>
+      <div class="sim-insp-row"><span>Coordinates</span><strong id="city-bldg-coords">—</strong></div>
+    </div>
+    <div class="sim-insp-bar-row">
+      <span>OpenStreetMap</span>
+      <a id="city-bldg-osm-link" class="sim-dock-btn" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">View OSM ↗</a>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="/static/js/flood_simulation.js?v=20261211-19"></script>
-  <script src="/static/js/app.js?v=20261211-19"></script>
+  <script src="/static/js/flood_simulation.js?v=20261211-20"></script>
+  <script src="/static/js/city_explorer.js?v=20261211-20"></script>
+  <script src="/static/js/app.js?v=20261211-20"></script>
 </body>
 
 </html>

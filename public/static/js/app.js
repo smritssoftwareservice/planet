@@ -904,147 +904,9 @@ function syncTerrainAndLayers() {
   syncF4Map3DLayer(state.activeSiteId);
 }
 
-const f4mapUrbanCache = new Map();
-function _buildF4TreeCrowns(spongeFc) {
-  const feats = [];
-  if (!spongeFc || !Array.isArray(spongeFc.features)) return { type: "FeatureCollection", features: feats };
-  const treeClasses = new Set(["forest", "wood", "orchard", "scrub", "park", "garden"]);
-  for (const f of spongeFc.features) {
-    const cls = String(f?.properties?.class || "").toLowerCase();
-    if (!treeClasses.has(cls)) continue;
-    const ring = f?.geometry?.coordinates?.[0];
-    if (!Array.isArray(ring) || ring.length < 4) continue;
-    let minX = 180, maxX = -180, minY = 90, maxY = -90;
-    for (const [x, y] of ring) {
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
-    const step = 0.00016; // ~17m orchard/forest tree spacing like F4Map
-    const r = 0.000048;
-    let count = 0;
-    for (let y = minY + step * 0.5; y <= maxY - step * 0.3 && count < 60; y += step) {
-      for (let x = minX + step * 0.5; x <= maxX - step * 0.3 && count < 60; x += step) {
-        // Point-in-polygon test
-        let inside = false;
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-          const xi = ring[i][0], yi = ring[i][1];
-          const xj = ring[j][0], yj = ring[j][1];
-          if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-12) + xi) {
-            inside = !inside;
-          }
-        }
-        if (!inside) continue;
-        count++;
-        const h = 5.5 + ((count * 7) % 5);
-        feats.push({
-          type: "Feature",
-          properties: { h, c: count % 2 === 0 ? "#4c6e31" : "#3d5926" },
-          geometry: {
-            type: "Polygon",
-            coordinates: [[
-              [x - r, y - r * 0.5],
-              [x, y - r],
-              [x + r, y - r * 0.5],
-              [x + r, y + r * 0.5],
-              [x, y + r],
-              [x - r, y + r * 0.5],
-              [x - r, y - r * 0.5],
-            ]],
-          },
-        });
-      }
-    }
-  }
-  return { type: "FeatureCollection", features: feats };
-}
-
 async function syncF4Map3DLayer(siteId) {
   if (!map || state.basemap !== "f4map") return;
-  try {
-    map.setLight({
-      anchor: "viewport",
-      color: "#fffbf2",
-      intensity: 0.55,
-      position: [1.4, 135, 32],
-    });
-
-    // Apply exact F4Map color palette to OpenFreeMap Liberty layers
-    const styleLayers = map.getStyle()?.layers || [];
-    for (const l of styleLayers) {
-      if (l.id === "background" && l.type === "background") {
-        map.setPaintProperty(l.id, "background-color", "#f4f3ee");
-      } else if (l.id === "water" && l.type === "fill") {
-        map.setPaintProperty(l.id, "fill-color", "#4a7ea8");
-      } else if ((l.id.includes("grass") || l.id.includes("park") || l.id.includes("meadow")) && l.type === "fill") {
-        map.setPaintProperty(l.id, "fill-color", "#9db96f");
-      } else if (l.id.includes("wood") && l.type === "fill") {
-        map.setPaintProperty(l.id, "fill-color", "#527337");
-      } else if (l.id === "building-3d" && l.type === "fill-extrusion") {
-        map.setPaintProperty(l.id, "fill-extrusion-color", "#ffffff");
-        map.setPaintProperty(l.id, "fill-extrusion-opacity", 0.96);
-      }
-    }
-
-    // Add 3D extruded buildings & 3D tree canopy clusters for active site
-    const sid = siteId || "site_1";
-    if (!f4mapUrbanCache.has(sid)) {
-      const [uRes, iRes] = await Promise.all([
-        fetch(`/data/layers/${sid}_urban.json`).catch(() => null),
-        fetch(`/data/layers/${sid}_flood_intel.json`).catch(() => null),
-      ]);
-      const urban = uRes && uRes.ok ? await uRes.json() : null;
-      const intel = iRes && iRes.ok ? await iRes.json() : null;
-      f4mapUrbanCache.set(sid, { urban, trees: _buildF4TreeCrowns(intel?.sponge) });
-    }
-    const cached = f4mapUrbanCache.get(sid);
-    if (!cached || state.basemap !== "f4map") return;
-
-    if (cached.trees?.features?.length) {
-      if (!map.getSource("f4map-trees")) {
-        map.addSource("f4map-trees", { type: "geojson", data: cached.trees });
-      } else {
-        map.getSource("f4map-trees").setData(cached.trees);
-      }
-      if (!map.getLayer("f4map-trees-3d")) {
-        map.addLayer({
-          id: "f4map-trees-3d",
-          type: "fill-extrusion",
-          source: "f4map-trees",
-          paint: {
-            "fill-extrusion-color": ["get", "c"],
-            "fill-extrusion-height": ["get", "h"],
-            "fill-extrusion-base": 1.2,
-            "fill-extrusion-opacity": 0.92,
-            "fill-extrusion-vertical-gradient": true,
-          },
-        });
-      }
-    }
-
-    if (cached.urban?.buildings?.features?.length) {
-      if (!map.getSource("f4map-site-buildings")) {
-        map.addSource("f4map-site-buildings", { type: "geojson", data: cached.urban.buildings });
-      } else {
-        map.getSource("f4map-site-buildings").setData(cached.urban.buildings);
-      }
-      if (!map.getLayer("f4map-site-buildings-3d")) {
-        map.addLayer({
-          id: "f4map-site-buildings-3d",
-          type: "fill-extrusion",
-          source: "f4map-site-buildings",
-          paint: {
-            "fill-extrusion-color": "#ffffff",
-            "fill-extrusion-height": ["coalesce", ["get", "height"], 8],
-            "fill-extrusion-base": 0,
-            "fill-extrusion-opacity": 0.96,
-            "fill-extrusion-vertical-gradient": true,
-          },
-        });
-      }
-    }
-  } catch {}
+  await window.PlanetCityExplorer?.enter(siteId || state.activeSiteId);
 }
 
 function toggle3DMode(forceState = null) {
@@ -1147,6 +1009,9 @@ function applyBasemap(key) {
   if (!map) return;
   state.basemap = key;
   state.mapStyleLoaded = false;
+  if (key !== "f4map") {
+    window.PlanetCityExplorer?.exit(false);
+  }
   map.setStyle(buildMapLibreStyle(key));
   map.once("idle", () => {
     if (!state.mapStyleLoaded || !map.getSource("water-source")) {
@@ -4438,6 +4303,7 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   initMap();
   window.PlanetFloodSim?.init(map, () => state.activeSiteId);
+  window.PlanetCityExplorer?.init(map, () => state.activeSiteId, applyBasemap);
   initStreetViewMode();
   bindUIEvents();
   syncSurgeColorMotion(state.surgeM);
