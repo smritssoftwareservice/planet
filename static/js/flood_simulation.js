@@ -931,42 +931,24 @@
       if (!this.map || !grid) return;
       const [lon, lat] = grid.center;
       this.autoTrack = preset === "auto";
+      this.trackCenter = [lon, lat];
 
       if (preset === "city") {
-        this.map.flyTo({ center: [lon, lat], zoom: 14.3, pitch: 52, bearing: -24, duration: 1100 });
+        this.map.flyTo({ center: [lon, lat], zoom: 14.5, pitch: 52, bearing: -24, duration: 1000 });
       } else if (preset === "terrain") {
-        this.map.flyTo({ center: [lon, lat], zoom: 13.7, pitch: 64, bearing: 36, duration: 1100 });
+        this.map.flyTo({ center: [lon, lat], zoom: 13.8, pitch: 64, bearing: 36, duration: 1000 });
       } else if (preset === "closeup") {
-        const target = this._findDeepestPocket(grid) || [lon, lat];
-        this.map.flyTo({ center: target, zoom: 16.3, pitch: 58, bearing: -14, duration: 1100 });
+        this.map.flyTo({ center: [lon, lat], zoom: 16.6, pitch: 58, bearing: -14, duration: 1000 });
       } else if (preset === "street") {
-        const target = this._findDeepestPocket(grid) || [lon, lat];
-        this.map.flyTo({ center: target, zoom: 17.4, pitch: 72, bearing: 20, duration: 1100 });
+        this.map.flyTo({ center: [lon, lat], zoom: 17.8, pitch: 72, bearing: 20, duration: 1000 });
       } else if (preset === "auto") {
-        this.map.flyTo({ center: [lon, lat], zoom: 15.1, pitch: 58, bearing: -18, duration: 900 });
+        this.map.flyTo({ center: [lon, lat], zoom: 15.6, pitch: 58, bearing: -18, duration: 900 });
       }
-    }
-
-    _findDeepestPocket(grid) {
-      const N = grid.grid_size;
-      let bestIdx = -1;
-      let bestScore = -1;
-      for (let i = 0; i < N * N; i++) {
-        const score = 1.0 - grid.arrival[i] + grid.depression[i] * 0.5;
-        if (grid.water[i] === 0 && score > bestScore) {
-          bestScore = score;
-          bestIdx = i;
-        }
-      }
-      if (bestIdx < 0) return null;
-      const iy = Math.floor(bestIdx / N);
-      const ix = bestIdx % N;
-      const [w, s, e, n] = grid.bounds;
-      return [w + (ix / (N - 1)) * (e - w), n - (iy / (N - 1)) * (n - s)];
     }
 
     tickAutoTrack(dtSec) {
       if (!this.autoTrack || !this.map) return;
+      if (this.trackCenter) this.map.setCenter(this.trackCenter);
       const b = this.map.getBearing();
       this.map.setBearing((b + dtSec * 4.5) % 360);
     }
