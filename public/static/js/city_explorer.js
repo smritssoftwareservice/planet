@@ -213,9 +213,8 @@
     async enter(siteIdOverride = null) {
       this.active = true;
       this.siteId = siteIdOverride || (this.getActiveSiteIdFn ? this.getActiveSiteIdFn() : "site_1") || "site_1";
-      document.body.classList.add("city-explorer-active");
       const panel = document.getElementById("city-explorer-panel");
-      if (panel) panel.hidden = false;
+      if (panel) panel.hidden = true;
       await this.loadSite(this.siteId);
     }
 
